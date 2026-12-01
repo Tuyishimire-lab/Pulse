@@ -5,7 +5,7 @@ These values are manually verified against SimilarWeb & Semrush monthly reports.
 Update this file monthly. NEVER let the engine overwrite these with computed values.
 
 Source: SimilarWeb Global Rankings - 2026
-Last updated: 2026-11-02
+Last updated: 2026-12-01
 
 Format: { site_id: monthly_visits (integer) }
 Rank is derived by sorting on monthly_visits descending - no separate rank field needed.
@@ -18,7 +18,7 @@ update_baselines.py bakes those adjustments in monthly and moves the anchor date
 
 # Date (YYYY-MM-DD) the curated baselines below were last calibrated.
 # The daily engine measures Tranco rank movement relative to this date.
-BASELINE_ANCHOR_DATE: str = "2026-10-01"
+BASELINE_ANCHOR_DATE: str = "2026-12-01"
 
 # ─────────────────────────────────────────────────────────────────────────────
 # ANCHOR: Google is rank 1 by definition
@@ -36,47 +36,47 @@ STATIC_BASELINES: dict[str, int] = {
     "whatsapp":          2_900_000_000,   # #9 WhatsApp
     "reddit":            2_800_000_000,   # #10 Reddit
     "tiktok":            2_800_000_000,   # #11 TikTok
-    "yahoo":             2_800_000_000,   # #12 Yahoo
+    "yahoo":             2_464_197_555,   # #12 Yahoo
     "yandex":            2_500_000_000,   # #13 Yandex
     "baidu":             2_200_000_000,   # #14 Baidu
-    "netflix":           2_100_000_000,   # #15 Netflix
-    "openai":            2_000_000_000,   # #16 OpenAI
-    "bing":              1_800_000_000,   # #17 Bing
+    "netflix":           2_257_626_720,   # #15 Netflix
+    "openai":            1_700_000_000,   # #16 OpenAI
+    "bing":              1_530_000_000,   # #17 Bing
     "microsoft":         1_800_000_000,   # #18 Microsoft
-    "linkedin":          1_750_000_000,   # #19 LinkedIn
-    "office":            1_600_000_000,   # #20 Office 365
-    "vk":                1_300_000_000,   # #21 VK
+    "linkedin":          1_878_146_919,   # #19 LinkedIn
+    "office":            1_481_868_226,   # #20 Office 365
+    "vk":                1_157_647_480,   # #21 VK
     "twitch":            1_150_000_000,   # #22 Twitch
     "pinterest":         1_100_000_000,   # #23 Pinterest
-    "weather":           1_100_000_000,   # #24 Weather
-    "github":            1_000_000_000,   # #25 GitHub
+    "weather":           1_265_000_000,   # #24 Weather
+    "github":            942_646_397,   # #25 GitHub
     "zoom":                920_000_000,   # #26 Zoom
     "ebay":                900_000_000,   # #27 eBay
     "gemini":              860_000_000,   # #28 Gemini
     "duckduckgo":          850_000_000,   # #29 DuckDuckGo
     "quora":               750_000_000,   # #30 Quora
-    "telegram":            750_000_000,   # #31 Telegram
+    "telegram":            862_500_000,   # #31 Telegram
     "aliexpress":          680_000_000,   # #32 AliExpress
-    "canva":               650_000_000,   # #33 Canva
+    "canva":               614_690_021,   # #33 Canva
     "nytimes":             650_000_000,   # #34 NY Times
-    "mercadolibre":        640_000_000,   # #35 Mercado Libre
+    "mercadolibre":        736_000_000,   # #35 Mercado Libre
     "temu":                620_000_000,   # #36 Temu
     "bbc":                 580_000_000,   # #37 BBC
     "discord":             580_000_000,   # #38 Discord
-    "spotify":             560_000_000,   # #39 Spotify
-    "roblox":              545_000_000,   # #40 Roblox
+    "spotify":             519_755_316,   # #39 Spotify
+    "roblox":              463_250_000,   # #40 Roblox
     "weibo":               540_000_000,   # #41 Weibo
     "rakuten":             530_000_000,   # #42 Rakuten
     "apple":               520_000_000,   # #43 Apple
     "booking":             520_000_000,   # #44 Booking.com
-    "cnn":                 520_000_000,   # #45 CNN
+    "cnn":                 598_000_000,   # #45 CNN
     "walmart":             510_000_000,   # #46 Walmart
-    "snapchat":            490_000_000,   # #47 Snapchat
+    "snapchat":            416_500_000,   # #47 Snapchat
     "primevideo":          480_000_000,   # #48 Prime Video
     "aws":                 460_000_000,   # #49 Amazon Web Services
-    "imgur":               450_000_000,   # #50 Imgur
+    "imgur":               426_305_798,   # #50 Imgur
     "paypal":              440_000_000,   # #51 PayPal
-    "flipkart":            430_000_000,   # #52 Flipkart
+    "flipkart":            472_983_188,   # #52 Flipkart
     "copilot":             420_000_000,   # #53 Microsoft Copilot
     "etsy":                420_000_000,   # #54 Etsy
     "wordpress":           410_000_000,   # #55 WordPress
@@ -86,22 +86,22 @@ STATIC_BASELINES: dict[str, int] = {
     "threads":             380_000_000,   # #59 Threads
     "imdb":                370_000_000,   # #60 IMDb
     "foxnews":             365_000_000,   # #61 Fox News
-    "fandom":              360_000_000,   # #62 Fandom
+    "fandom":              340_566_921,   # #62 Fandom
     "disneyplus":          350_000_000,   # #63 Disney+
     "target":              340_000_000,   # #64 Target
     "theguardian":         340_000_000,   # #65 The Guardian
     "coupang":             335_000_000,   # #66 Coupang
-    "mailru":              330_000_000,   # #67 Mail.ru
+    "mailru":              280_500_000,   # #67 Mail.ru
     "dailymotion":         325_000_000,   # #68 Dailymotion
     "homedepot":           320_000_000,   # #69 Home Depot
     "chase":               315_000_000,   # #70 Chase
     "adobe":               310_000_000,   # #71 Adobe
-    "brave":               310_000_000,   # #72 Brave Search
-    "grok":                310_000_000,   # #73 Grok
+    "brave":               356_500_000,   # #72 Brave Search
+    "grok":                356_500_000,   # #73 Grok
     "steam":               305_000_000,   # #74 Steam
     "globo":               295_000_000,   # #75 Globo
     "shein":               290_000_000,   # #76 Shein
-    "seznam":              285_000_000,   # #77 Seznam
+    "seznam":              258_715_316,   # #77 Seznam
     "cnbc":                275_000_000,   # #78 CNBC
     "archive":             265_000_000,   # #79 Internet Archive
     "wix":                 260_000_000,   # #80 Wix
@@ -110,70 +110,70 @@ STATIC_BASELINES: dict[str, int] = {
     "tumblr":              240_000_000,   # #83 Tumblr
     "myanimelist":         235_000_000,   # #84 MyAnimeList
     "line":                230_000_000,   # #85 LINE
-    "washingtonpost":      230_000_000,   # #86 Washington Post
+    "washingtonpost":      214_579_953,   # #86 Washington Post
     "characterai":         220_000_000,   # #87 Character.ai
     "tradingview":         220_000_000,   # #88 TradingView
     "doordash":            215_000_000,   # #89 DoorDash
-    "espn":                210_000_000,   # #90 ESPN
-    "huggingface":         210_000_000,   # #91 Hugging Face
-    "salesforce":          198_000_000,   # #92 Salesforce
-    "dailymail":           195_000_000,   # #93 Daily Mail
-    "fidelity":            190_000_000,   # #94 Fidelity
-    "deepseek":            185_000_000,   # #95 DeepSeek
+    "espn":                235_046_854,   # #90 ESPN
+    "huggingface":         227_870_060,   # #91 Hugging Face
+    "salesforce":          215_650_009,   # #92 Salesforce
+    "dailymail":           218_031_883,   # #93 Daily Mail
+    "fidelity":            161_500_000,   # #94 Fidelity
+    "deepseek":            212_750_000,   # #95 DeepSeek
     "medium":              180_000_000,   # #96 Medium
     "notion":              180_000_000,   # #97 Notion
     "vimeo":               178_000_000,   # #98 Vimeo
     "applemusic":          175_000_000,   # #99 Apple Music
     "dropbox":             172_000_000,   # #100 Dropbox
     "goodreads":           168_000_000,   # #101 Goodreads
-    "slack":               168_000_000,   # #102 Slack
+    "slack":               190_843_884,   # #102 Slack
     "cloudflare":          165_000_000,   # #103 Cloudflare
-    "godaddy":             165_000_000,   # #104 GoDaddy
+    "godaddy":             140_250_000,   # #104 GoDaddy
     "kick":                165_000_000,   # #105 Kick
     "investing":           162_000_000,   # #106 Investing.com
-    "binance":             160_000_000,   # #107 Binance
-    "wsj":                 160_000_000,   # #108 Wall Street Journal
+    "binance":             184_000_000,   # #107 Binance
+    "wsj":                 177_723_705,   # #108 Wall Street Journal
     "airbnb":              155_000_000,   # #109 Airbnb
     "figma":               152_000_000,   # #110 Figma
     "bloomberg":           148_000_000,   # #111 Bloomberg
     "uber":                148_000_000,   # #112 Uber
-    "schwab":              146_000_000,   # #113 Charles Schwab
-    "coinbase":            145_000_000,   # #114 Coinbase
-    "midjourney":          145_000_000,   # #115 Midjourney
+    "schwab":              161_365_123,   # #113 Charles Schwab
+    "coinbase":            166_750_000,   # #114 Coinbase
+    "midjourney":          153_046_743,   # #115 Midjourney
     "rottentomatoes":      142_000_000,   # #116 Rotten Tomatoes
     "crunchyroll":         140_000_000,   # #117 Crunchyroll
-    "squarespace":         140_000_000,   # #118 Squarespace
+    "squarespace":         132_231_651,   # #118 Squarespace
     "claude":              135_000_000,   # #119 Claude.ai
-    "perplexity":          135_000_000,   # #120 Perplexity
-    "nextdoor":            130_000_000,   # #121 Nextdoor
-    "lichess":             128_000_000,   # #122 Lichess
+    "perplexity":          114_750_000,   # #120 Perplexity
+    "nextdoor":            140_075_367,   # #121 Nextdoor
+    "lichess":             136_077_306,   # #122 Lichess
     "wayfair":             125_000_000,   # #123 Wayfair
     "wikihow":             122_000_000,   # #124 wikiHow
     "coinmarketcap":       120_000_000,   # #125 CoinMarketCap
-    "shopify":             120_000_000,   # #126 Shopify
-    "indeed":              118_000_000,   # #127 Indeed
-    "merriamwebster":      118_000_000,   # #128 Merriam-Webster
+    "shopify":             131_249_346,   # #126 Shopify
+    "indeed":              110_706_575,   # #127 Indeed
+    "merriamwebster":      126_391_126,   # #128 Merriam-Webster
     "accuweather":         115_000_000,   # #129 AccuWeather
     "ecosia":              115_000_000,   # #130 Ecosia
     "ikea":                112_000_000,   # #131 IKEA
     "speedtest":           112_000_000,   # #132 Speedtest
-    "epicgames":           110_000_000,   # #133 Epic Games
+    "epicgames":           126_500_000,   # #133 Epic Games
     "substack":            110_000_000,   # #134 Substack
     "bestbuy":             108_000_000,   # #135 Best Buy
-    "patreon":             108_000_000,   # #136 Patreon
+    "patreon":             98_936_245,   # #136 Patreon
     "nike":                104_000_000,   # #137 Nike
     "hulu":                102_000_000,   # #138 Hulu
-    "craigslist":           98_000_000,   # #139 Craigslist
+    "craigslist":           107_568_213,   # #139 Craigslist
     "soundcloud":           96_000_000,   # #140 SoundCloud
     "coingecko":            95_000_000,   # #141 CoinGecko
-    "notebooklm":           95_000_000,   # #142 NotebookLM
-    "max":                  94_000_000,   # #143 Max
+    "notebooklm":           80_750_000,   # #142 NotebookLM
+    "max":                  108_100_000,   # #143 Max
     "arxiv":                92_000_000,   # #144 arXiv
-    "instacart":            92_000_000,   # #145 Instacart
+    "instacart":            87_172_125,   # #145 Instacart
     "ign":                  90_000_000,   # #146 IGN
     "deviantart":           88_000_000,   # #147 DeviantArt
     "theverge":             86_000_000,   # #148 The Verge
-    "bsky":                 85_000_000,   # #149 Bluesky
+    "bsky":                 90_396_288,   # #149 Bluesky
     "reuters":              84_000_000,   # #150 Reuters
     "forbes":               82_000_000,   # #151 Forbes
     "npm":                  80_000_000,   # #152 NPM
@@ -182,13 +182,13 @@ STATIC_BASELINES: dict[str, int] = {
     "itchio":               76_000_000,   # #155 itch.io
     "techcrunch":           75_000_000,   # #156 TechCrunch
     "klarna":               74_000_000,   # #157 Klarna
-    "gitlab":               72_000_000,   # #158 GitLab
+    "gitlab":               68_008_116,   # #158 GitLab
     "robinhood":            72_000_000,   # #159 Robinhood
     "docker":               70_000_000,   # #160 Docker
-    "jira":                 68_000_000,   # #161 Jira
+    "jira":                 71_904_462,   # #161 Jira
     "netlify":              68_000_000,   # #162 Netlify
     "poe":                  65_000_000,   # #163 Poe
-    "namecheap":            64_000_000,   # #164 Namecheap
+    "namecheap":            73_446_565,   # #164 Namecheap
     "stackexchange":        62_000_000,   # #165 Stack Exchange
     "stripe":               62_000_000,   # #166 Stripe
     "bybit":                60_000_000,   # #167 Bybit
@@ -199,31 +199,31 @@ STATIC_BASELINES: dict[str, int] = {
     "suno":                 55_000_000,   # #172 Suno
     "wise":                 55_000_000,   # #173 Wise
     "arstechnica":          54_000_000,   # #174 Ars Technica
-    "civitai":              52_000_000,   # #175 Civitai
-    "cursor":               48_000_000,   # #176 Cursor
-    "kling":                46_000_000,   # #177 Kling AI
+    "civitai":              59_800_000,   # #175 Civitai
+    "cursor":               55_200_000,   # #176 Cursor
+    "kling":                52_900_000,   # #177 Kling AI
     "letterboxd":           45_000_000,   # #178 Letterboxd
-    "replit":               45_000_000,   # #179 Replit
+    "replit":               41_455_264,   # #179 Replit
     "ollama":               44_000_000,   # #180 Ollama
-    "elevenlabs":           42_000_000,   # #181 ElevenLabs
-    "supabase":             42_000_000,   # #182 Supabase
+    "elevenlabs":           47_061_215,   # #181 ElevenLabs
+    "supabase":             47_890_125,   # #182 Supabase
     "revolut":              40_000_000,   # #183 Revolut
     "postman":              38_000_000,   # #184 Postman
-    "v0":                   38_000_000,   # #185 v0 by Vercel
-    "datadog":              36_000_000,   # #186 Datadog
-    "mistral":              35_000_000,   # #187 Mistral AI
-    "lovable":              34_000_000,   # #188 Lovable
+    "v0":                   43_367_283,   # #185 v0 by Vercel
+    "datadog":              41_400_000,   # #186 Datadog
+    "mistral":              40_250_000,   # #187 Mistral AI
+    "lovable":              31_490_193,   # #188 Lovable
     "grafana":              33_000_000,   # #189 Grafana
-    "digitalocean":         32_000_000,   # #190 DigitalOcean
-    "bolt":                 31_000_000,   # #191 Bolt.new
-    "runwayml":             30_000_000,   # #192 Runway
-    "render":               29_000_000,   # #193 Render
-    "linear":               28_000_000,   # #194 Linear
+    "digitalocean":         29_994_883,   # #190 DigitalOcean
+    "bolt":                 33_502_030,   # #191 Bolt.new
+    "runwayml":             33_859_173,   # #192 Runway
+    "render":               31_576_901,   # #193 Render
+    "linear":               32_200_000,   # #194 Linear
     "mastodon":             26_000_000,   # #195 Mastodon
-    "sentry":               25_000_000,   # #196 Sentry
-    "railway":              24_000_000,   # #197 Railway
-    "luma":                 22_000_000,   # #198 Luma AI
-    "kagi":                 19_000_000,   # #199 Kagi Search
+    "sentry":               23_378_130,   # #196 Sentry
+    "railway":              27_372_237,   # #197 Railway
+    "luma":                 24_639_040,   # #198 Luma AI
+    "kagi":                 21_094_571,   # #199 Kagi Search
     "you":                  18_000_000,   # #200 You.com
 }
 
