@@ -33,6 +33,9 @@ jobs:
       - name: Run Typecheck
         run: npx tsc --noEmit
 
+      - name: Run Unit Tests
+        run: npm test
+
       - name: Build Application
         run: npm run build
         # Unset secrets resolve to '' -> data loaders fall back to static SITES data.

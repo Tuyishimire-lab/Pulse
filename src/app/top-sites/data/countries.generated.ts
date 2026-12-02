@@ -3,7 +3,7 @@
 // Hand-crafted entries in countries.ts take priority over these.
 // Generated: 2026-08-07T16:30:31.629Z
 
-import { CountryData } from './countries';
+import type { CountryData } from './countries';
 
 export const GENERATED_COUNTRIES: CountryData[] = [
   {

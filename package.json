@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "node --experimental-strip-types --conditions=react-server --import ./tests/register-loader.mjs --test \"tests/*.test.ts\"",
     "generate:countries": "npx tsx scripts/generate-countries.ts",
     "generate:llms": "npx tsx scripts/generate-llms.ts"
   },

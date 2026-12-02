@@ -363,7 +363,7 @@ async function main() {
 // Hand-crafted entries in countries.ts take priority over these.
 // Generated: ${new Date().toISOString()}
 
-import { CountryData } from './countries';
+import type { CountryData } from './countries';
 
 export const GENERATED_COUNTRIES: CountryData[] = [
 ${entries.join(',\n')}
