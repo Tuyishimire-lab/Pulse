@@ -1,5 +1,5 @@
 -- Turso (libSQL / SQLite) Schema for Pulse
--- Converted from Supabase PostgreSQL schema (all 12 active tables)
+-- Converted from Supabase PostgreSQL schema (11 active tables)
 
 PRAGMA foreign_keys = ON;
 
@@ -35,18 +35,7 @@ CREATE TABLE IF NOT EXISTS traffic_history (
 CREATE INDEX IF NOT EXISTS idx_traffic_history_site_ts ON traffic_history(site_id, timestamp DESC);
 CREATE INDEX IF NOT EXISTS idx_traffic_history_ts ON traffic_history(timestamp);
 
--- 3. Daily Traffic Aggregations
-CREATE TABLE IF NOT EXISTS traffic_daily_aggregation (
-  site_id TEXT NOT NULL REFERENCES sites(id) ON DELETE CASCADE,
-  date TEXT NOT NULL,
-  avg_visits_percentage REAL NOT NULL,
-  max_visits_percentage REAL NOT NULL,
-  min_visits_percentage REAL NOT NULL,
-  record_count INTEGER DEFAULT 1,
-  PRIMARY KEY (site_id, date)
-);
-
--- 4. Weekly Intelligence Snapshots
+-- 3. Weekly Intelligence Snapshots
 CREATE TABLE IF NOT EXISTS weekly_snapshots (
   week_slug TEXT PRIMARY KEY,
   snapshot_date TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
@@ -61,7 +50,7 @@ CREATE TABLE IF NOT EXISTS weekly_snapshots (
 );
 CREATE INDEX IF NOT EXISTS idx_weekly_snapshots_date ON weekly_snapshots(snapshot_date DESC);
 
--- 5. Per-Run Site Rank Audit Trail
+-- 4. Per-Run Site Rank Audit Trail
 CREATE TABLE IF NOT EXISTS site_history (
   id TEXT PRIMARY KEY,
   site_id TEXT NOT NULL REFERENCES sites(id) ON DELETE CASCADE,
@@ -74,7 +63,7 @@ CREATE TABLE IF NOT EXISTS site_history (
 CREATE INDEX IF NOT EXISTS idx_site_history_recorded_at ON site_history(recorded_at DESC);
 CREATE INDEX IF NOT EXISTS idx_site_history_site_recorded ON site_history(site_id, recorded_at DESC);
 
--- 6. AI Comparison Verdict Cache
+-- 5. AI Comparison Verdict Cache
 CREATE TABLE IF NOT EXISTS compare_cache (
   pair_slug TEXT PRIMARY KEY,
   site_a_id TEXT NOT NULL,
@@ -85,7 +74,7 @@ CREATE TABLE IF NOT EXISTS compare_cache (
   generated_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 
--- 7. Cloudflare Radar Country Rankings Cache
+-- 6. Cloudflare Radar Country Rankings Cache
 CREATE TABLE IF NOT EXISTS country_rankings (
   cf_code TEXT PRIMARY KEY,
   site_ids TEXT NOT NULL DEFAULT '[]',
@@ -93,7 +82,7 @@ CREATE TABLE IF NOT EXISTS country_rankings (
   updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 
--- 8. CrUX Core Web Vitals Enrichment
+-- 7. CrUX Core Web Vitals Enrichment
 CREATE TABLE IF NOT EXISTS site_webvitals (
   site_id TEXT PRIMARY KEY REFERENCES sites(id) ON DELETE CASCADE,
   lcp_p75 REAL,
@@ -108,7 +97,7 @@ CREATE TABLE IF NOT EXISTS site_webvitals (
   fetched_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 
--- 9. Wikipedia Pageviews Mindshare Enrichment
+-- 8. Wikipedia Pageviews Mindshare Enrichment
 CREATE TABLE IF NOT EXISTS site_wiki_views (
   site_id TEXT PRIMARY KEY REFERENCES sites(id) ON DELETE CASCADE,
   article_title TEXT NOT NULL,
@@ -118,7 +107,7 @@ CREATE TABLE IF NOT EXISTS site_wiki_views (
   fetched_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 
--- 10. Security Header & SSL Grades Enrichment
+-- 9. Security Header & SSL Grades Enrichment
 CREATE TABLE IF NOT EXISTS site_security (
   site_id TEXT PRIMARY KEY REFERENCES sites(id) ON DELETE CASCADE,
   ssl_grade TEXT,
@@ -129,7 +118,7 @@ CREATE TABLE IF NOT EXISTS site_security (
   fetched_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 
--- 11. Cron Sync Execution Audit Log
+-- 10. Cron Sync Execution Audit Log
 CREATE TABLE IF NOT EXISTS sync_log (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   completed_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
@@ -139,7 +128,7 @@ CREATE TABLE IF NOT EXISTS sync_log (
 );
 CREATE INDEX IF NOT EXISTS idx_sync_log_completed_at ON sync_log(completed_at DESC);
 
--- 12. Newsletter Digest Subscribers
+-- 11. Newsletter Digest Subscribers
 CREATE TABLE IF NOT EXISTS newsletter_subscribers (
   id TEXT PRIMARY KEY,
   email TEXT NOT NULL UNIQUE,

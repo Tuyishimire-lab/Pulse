@@ -52,9 +52,10 @@ export async function GET(req: NextRequest, context: RouteContext) {
     }
 
     const rs = await executeWithTimeout(
-      `SELECT avg_visits_percentage, date
-       FROM traffic_daily_aggregation
+      `SELECT substr(timestamp, 1, 10) AS date, ROUND(AVG(visits_percentage), 2) AS avg_visits_percentage
+       FROM traffic_history
        WHERE site_id = ?
+       GROUP BY date
        ORDER BY date DESC
        LIMIT 7`,
       [id],
