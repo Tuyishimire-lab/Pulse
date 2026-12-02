@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { getTurso, isTursoConfigured, rowToObject, rowsToObjects } from '../../../../lib/turso';
 import { generateWeeklyReport } from '../../../report/data/reportGenerator';
 import { getCurrentWeekSlug } from '../../../../lib/weekSlug';
 import {
@@ -11,26 +11,14 @@ import { cronAuthError } from '../../../../lib/auth';
 export const maxDuration = 120;
 export const dynamic = 'force-dynamic';
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-const supabaseKey =
-  process.env.SUPABASE_SERVICE_ROLE_KEY ||
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-  '';
-
-const isSupabaseConfigured = Boolean(supabaseUrl && supabaseKey);
-const supabase = createClient(
-  supabaseUrl || 'https://placeholder.supabase.co',
-  supabaseKey || 'placeholder'
-);
-
 async function handleWeeklyDigest(request: Request) {
   const url = new URL(request.url);
 
   const authError = cronAuthError(request);
   if (authError) return authError;
 
-  if (!isSupabaseConfigured) {
+  const db = getTurso();
+  if (!isTursoConfigured() || !db) {
     return NextResponse.json(
       { success: false, error: 'Database client is not configured' },
       { status: 500 }
@@ -65,11 +53,17 @@ async function handleWeeklyDigest(request: Request) {
     const force = url.searchParams.get('force') === 'true';
     if (!testRecipient) {
       try {
-        const { data: snapshotData } = await supabase
-          .from('weekly_snapshots')
-          .select('digest_dispatched_at, digest_recipient_count')
-          .eq('week_slug', report.slug)
-          .single();
+        const lockRs = await db.execute({
+          sql: `SELECT digest_dispatched_at, digest_recipient_count
+                FROM weekly_snapshots
+                WHERE week_slug = ?
+                LIMIT 1`,
+          args: [report.slug],
+        });
+        const snapshotData = rowToObject<{
+          digest_dispatched_at: string | null;
+          digest_recipient_count: number | null;
+        }>(lockRs);
 
         if (snapshotData?.digest_dispatched_at && !force) {
           return NextResponse.json({
@@ -86,44 +80,46 @@ async function handleWeeklyDigest(request: Request) {
       }
     }
 
-    // 4. Retrieve subscribers via PostgREST Cursor Pagination (eliminates 1,000-row limit)
+    // 4. Retrieve subscribers via deterministic cursor pagination
     let recipientEmails: string[] = [];
 
     if (testRecipient) {
       recipientEmails = [testRecipient.trim()];
     } else {
       const PAGE_SIZE = 1000;
-      let from = 0;
+      let offset = 0;
       let hasMore = true;
 
       while (hasMore) {
-        const to = from + PAGE_SIZE - 1;
-        const { data: subs, error: subError } = await supabase
-          .from('newsletter_subscribers')
-          .select('email')
-          .eq('status', 'active')
-          .order('created_at', { ascending: true })
-          .range(from, to);
+        try {
+          const subRs = await db.execute({
+            sql: `SELECT email
+                  FROM newsletter_subscribers
+                  WHERE status = 'active'
+                  ORDER BY created_at ASC
+                  LIMIT ? OFFSET ?`,
+            args: [PAGE_SIZE, offset],
+          });
+          const subs = rowsToObjects<{ email: string }>(subRs);
 
-        if (subError) {
+          if (subs.length === 0) {
+            hasMore = false;
+          } else {
+            for (const s of subs) {
+              if (s.email) recipientEmails.push(s.email.trim());
+            }
+            if (subs.length < PAGE_SIZE) {
+              hasMore = false;
+            } else {
+              offset += PAGE_SIZE;
+            }
+          }
+        } catch (subError) {
           console.error('[WeeklyDigest Cron] Failed to fetch subscribers:', subError);
           return NextResponse.json(
             { success: false, error: 'Failed to query newsletter subscribers' },
             { status: 500 }
           );
-        }
-
-        if (!subs || subs.length === 0) {
-          hasMore = false;
-        } else {
-          for (const s of subs) {
-            if (s.email) recipientEmails.push(s.email.trim());
-          }
-          if (subs.length < PAGE_SIZE) {
-            hasMore = false;
-          } else {
-            from += PAGE_SIZE;
-          }
         }
       }
     }
@@ -153,13 +149,12 @@ async function handleWeeklyDigest(request: Request) {
     // 6. Record Dispatch Idempotency Lock
     if (!testRecipient && batchResult.dispatched > 0) {
       try {
-        await supabase
-          .from('weekly_snapshots')
-          .update({
-            digest_dispatched_at: new Date().toISOString(),
-            digest_recipient_count: batchResult.dispatched,
-          })
-          .eq('week_slug', report.slug);
+        await db.execute({
+          sql: `UPDATE weekly_snapshots
+                SET digest_dispatched_at = ?, digest_recipient_count = ?
+                WHERE week_slug = ?`,
+          args: [new Date().toISOString(), batchResult.dispatched, report.slug],
+        });
       } catch (lockUpdateErr) {
         console.warn('[WeeklyDigest Cron] Failed to update digest lock:', lockUpdateErr);
       }

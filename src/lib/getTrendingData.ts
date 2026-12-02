@@ -1,17 +1,17 @@
-// Trending data for /trending — built ONLY from recorded rank snapshots.
+// Trending data for /trending - built ONLY from recorded rank snapshots.
 //
 // Sources (both written by /api/cron/daily-job):
-//   - site_history      one row per site per cron run (~every 6h), pruned to the last 8 days
+//   - site_history      one row per site per cron run (~every 6h), pruned to the last 35 days
 //   - weekly_snapshots  one full ranking per week (used for the ~30-day window, and 7d if history is short)
 //
 // Rules:
 //   - A site only counts as a mover if its rank actually changed between two real snapshots.
 //   - Sparklines are the site's real rank series inside the window.
-//   - If there isn't enough history for a timeframe, it is marked unavailable — never padded or simulated.
+//   - If there isn't enough history for a timeframe, it is marked unavailable - never padded or simulated.
 
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { SITES, SITE_META, CATEGORIES } from '../app/data/sites';
 import { getCompareSlug } from '../app/compare/data/pairs';
+import { executeWithTimeout, isTursoConfigured, parseJsonField, rowsToObjects } from './turso';
 
 export type Timeframe = '24h' | '7d' | '30d';
 
@@ -30,7 +30,7 @@ export interface TrendingSite {
   baseline: string;
   /** Standard deviation of rank within the window (places). Null when < 3 data points. */
   volatility: number | null;
-  /** Real rank series (oldest → newest) inside the window. */
+  /** Real rank series (oldest -> newest) inside the window. */
   sparkline: number[];
   rivalName?: string;
   rivalHref?: string;
@@ -39,7 +39,6 @@ export interface TrendingSite {
 export interface CategoryMomentum {
   category: string;
   label: string;
-  /** Sum of places moved by sites in this category (rank deltas sum to ~0 across the index). */
   netPlaces: number;
   risers: number;
   fallers: number;
@@ -50,11 +49,8 @@ export interface CategoryMomentum {
 export interface TrendingDataset {
   timeframe: Timeframe;
   available: boolean;
-  /** Timestamp of the latest snapshot. */
   snapshotAt: string | null;
-  /** Timestamp of the snapshot it is compared against. */
   comparedAt: string | null;
-  /** Number of snapshots in the window used for sparklines / volatility. */
   pointsInWindow: number;
   totalSites: number;
   steadyCount: number;
@@ -109,18 +105,7 @@ const RIVALS: Record<string, string> = {
 
 const CATALOG_IDS = new Set(SITES.map((s) => s.id));
 
-function getSupabase(): SupabaseClient | null {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-  const key =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-    '';
-  if (!url || !key) return null;
-  return createClient(url, key);
-}
-
-/** Groups site_history rows into snapshots (oldest → newest), dropping partial writes. */
+/** Groups site_history rows into snapshots (oldest -> newest), dropping partial writes. */
 export function groupHistory(rows: { recorded_at: string; site_id: string; rank: number }[]): Snapshot[] {
   const byTime = new Map<string, Map<string, number>>();
   for (const r of rows) {
@@ -136,36 +121,45 @@ export function groupHistory(rows: { recorded_at: string; site_id: string; rank:
     .sort((a, b) => a.time - b.time);
 }
 
-async function fetchHistory(supabase: SupabaseClient): Promise<Snapshot[]> {
+async function fetchHistory(): Promise<Snapshot[]> {
   const since = new Date(Date.now() - 9 * DAY).toISOString();
   const rows: { recorded_at: string; site_id: string; rank: number }[] = [];
-  // PostgREST caps responses (default 1000 rows), so page through explicitly.
-  for (let from = 0; from < 12000; from += 1000) {
-    const { data, error } = await supabase
-      .from('site_history')
-      .select('recorded_at, site_id, rank')
-      .not('rank', 'is', null)
-      .gte('recorded_at', since)
-      .order('recorded_at', { ascending: false })
-      .order('site_id', { ascending: true })
-      .range(from, from + 999);
-    if (error || !data) break;
-    rows.push(...(data as typeof rows));
-    if (data.length < 1000) break;
+  for (let offset = 0; offset < 12000; offset += 1000) {
+    const rs = await executeWithTimeout(
+      `SELECT recorded_at, site_id, rank
+       FROM site_history
+       WHERE rank IS NOT NULL AND recorded_at >= ?
+       ORDER BY recorded_at DESC, site_id ASC
+       LIMIT ? OFFSET ?`,
+      [since, 1000, offset],
+      3000
+    );
+    if (!rs) break;
+    const batch = rowsToObjects<{ recorded_at: string; site_id: string; rank: number }>(rs);
+    rows.push(...batch);
+    if (batch.length < 1000) break;
   }
   return groupHistory(rows);
 }
 
-async function fetchWeekly(supabase: SupabaseClient): Promise<Snapshot[]> {
-  const { data } = await supabase
-    .from('weekly_snapshots')
-    .select('snapshot_date, sites_data')
-    .order('snapshot_date', { ascending: false })
-    .limit(8);
+async function fetchWeekly(): Promise<Snapshot[]> {
+  const rs = await executeWithTimeout(
+    `SELECT snapshot_date, sites_data
+     FROM weekly_snapshots
+     ORDER BY snapshot_date DESC
+     LIMIT 8`,
+    [],
+    2500
+  );
+  if (!rs) return [];
+  const data = rowsToObjects<{ snapshot_date: string; sites_data: unknown }>(rs);
   const snaps: Snapshot[] = [];
-  for (const row of (data ?? []) as { snapshot_date: string; sites_data: { id: string; rank: number }[] | null }[]) {
+  for (const row of data) {
     const ranks = new Map<string, number>();
-    for (const s of row.sites_data ?? []) if (s?.id && typeof s.rank === 'number') ranks.set(s.id, s.rank);
+    const parsedSites = parseJsonField<{ id: string; rank: number }[]>(row.sites_data, []);
+    for (const s of parsedSites) {
+      if (s?.id && typeof s.rank === 'number') ranks.set(s.id, s.rank);
+    }
     const time = new Date(row.snapshot_date).getTime();
     if (ranks.size > 0 && !Number.isNaN(time)) snaps.push({ at: row.snapshot_date, time, ranks });
   }
@@ -232,7 +226,7 @@ export function buildDataset(
     catStats.set(category, stat);
 
     const previousRank = baseline.ranks.get(id);
-    if (previousRank === undefined) continue; // new to the index in this window; no comparable rank
+    if (previousRank === undefined) continue;
     const delta = previousRank - currentRank;
     stat.net += delta;
     if (delta === 0) { steadyCount++; continue; }
@@ -301,27 +295,25 @@ export async function getTrendingData(): Promise<Record<Timeframe, TrendingDatas
     '7d': emptyDataset('7d', null, 0),
     '30d': emptyDataset('30d', null, 0),
   };
-  const supabase = getSupabase();
-  if (!supabase) return empty;
+  if (!isTursoConfigured()) return empty;
 
   try {
-    const [history, weekly, sitesRes] = await Promise.all([
-      fetchHistory(supabase),
-      fetchWeekly(supabase),
-      supabase.from('sites').select('id, name, url, category, baseline, rate'),
+    const [history, weekly, sitesRs] = await Promise.all([
+      fetchHistory(),
+      fetchWeekly(),
+      executeWithTimeout('SELECT id, name, url, category, baseline, rate FROM sites', [], 2500),
     ]);
     const live = new Map<string, LiveSiteRow>();
-    for (const r of (sitesRes.data ?? []) as LiveSiteRow[]) live.set(r.id, r);
+    if (sitesRs) {
+      for (const r of rowsToObjects<LiveSiteRow>(sitesRs)) live.set(r.id, r);
+    }
 
     const current = history[history.length - 1] ?? weekly[weekly.length - 1];
     if (!current) return empty;
 
-    // 24h: history only (needs ≥ 12h of coverage)
     const b24 = pickBaseline(history, current, DAY, 0.5);
-    // 7d: history first (8-day retention), else the weekly snapshot (needs ≥ ~5 days)
     const b7h = pickBaseline(history, current, 7 * DAY, 0.7);
     const b7 = b7h ?? pickBaseline(weekly, current, 7 * DAY, 0.7);
-    // ~30d: weekly snapshots (needs ≥ 21 days)
     const b30 = pickBaseline(weekly, current, 30 * DAY, 0.7);
 
     return {
@@ -334,4 +326,3 @@ export async function getTrendingData(): Promise<Record<Timeframe, TrendingDatas
     return empty;
   }
 }
-

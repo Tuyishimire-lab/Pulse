@@ -5,7 +5,7 @@ import { SITES, CATEGORIES } from '@/app/data/sites';
 import { COUNTRY_SLUGS } from '@/app/top-sites/data/countries';
 import { getAllCompareSlugs } from '@/app/compare/data/pairs';
 import { getReportSlugs } from '@/app/report/data/reportGenerator';
-import { supabase, isSupabaseConfigured } from '@/lib/supabase';
+import { executeWithTimeout, isTursoConfigured, rowsToObjects } from '@/lib/turso';
 
 const BASE_URL = 'https://www.pulstraffic.com';
 
@@ -50,15 +50,18 @@ async function getAllSiteUrls(): Promise<string[]> {
 
   // Sites from database or static
   let activeSites: { id: string }[] = SITES;
-  if (isSupabaseConfigured) {
+  if (isTursoConfigured()) {
     try {
-      const { data } = await supabase
-        .from('sites')
-        .select('id')
-        .order('rank', { ascending: true })
-        .limit(300);
-      if (data && data.length > 0) {
-        activeSites = data;
+      const rs = await executeWithTimeout(
+        'SELECT id FROM sites ORDER BY rank ASC LIMIT 300',
+        [],
+        2500
+      );
+      if (rs) {
+        const data = rowsToObjects<{ id: string }>(rs);
+        if (data.length > 0) {
+          activeSites = data;
+        }
       }
     } catch (e) {
       console.warn('IndexNow API: Using static sites fallback:', e);

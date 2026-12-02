@@ -1,16 +1,22 @@
 /**
  * Data-Driven Weekly Report Generator
  *
- * Fetches real site metrics from the `weekly_snapshots` Supabase table,
+ * Fetches real site metrics from the `weekly_snapshots` Turso table,
  * compares this week vs last week, and computes authentic rank changes,
  * traffic deltas, top movers, and dynamic stories.
  *
  * Falls back to static data for weeks that don't have a snapshot (pre-migration).
  */
 
-import { createClient } from '@supabase/supabase-js';
 import { cache } from 'react';
 import { getSites } from '../../../lib/getSites';
+import {
+  executeWithTimeout,
+  isTursoConfigured,
+  parseJsonField,
+  rowToObject,
+  rowsToObjects,
+} from '../../../lib/turso';
 import { SITE_COUNT } from '../../data/siteCount';
 import { getRegionName, getRegionalProfile } from '../../top-sites/data/regionalProfiles';
 import { ALL_COUNTRIES } from '../../top-sites/data/countries';
@@ -353,17 +359,33 @@ const CATEGORY_META: Record<string, { label: string; color: string }> = {
   dev:           { label: 'Developer Tools', color: '#24292f' },
 };
 
-/* ── Supabase client (server-side) ──────────────────────────────────────── */
+/* ── Turso snapshot parsing helpers ─────────────────────────────────────── */
 
-function getSupabase() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || '';
-  if (!url || !key) return null;
-  try {
-    return createClient(url, key);
-  } catch {
-    return null;
-  }
+function hydrateSnapshotRow(raw: Record<string, unknown>): WeeklySnapshot | null {
+  const sites_data = parseJsonField<SiteSummary[] | null>(raw.sites_data, null);
+  if (!Array.isArray(sites_data)) return null;
+
+  const category_totals = parseJsonField<Record<string, { count: number; totalRate: number }>>(
+    raw.category_totals,
+    {}
+  );
+  const ai_stories = raw.ai_stories
+    ? parseJsonField<{ title: string; summary: string; tag: string; tagColor: string }[] | undefined>(
+        raw.ai_stories,
+        undefined
+      )
+    : undefined;
+  const intraweek_metrics = raw.intraweek_metrics
+    ? parseJsonField<Record<string, unknown> | null>(raw.intraweek_metrics, null)
+    : null;
+
+  return {
+    ...raw,
+    sites_data,
+    category_totals,
+    ai_stories,
+    intraweek_metrics,
+  } as WeeklySnapshot;
 }
 
 /* ── Week helpers ───────────────────────────────────────────────────────── */
@@ -389,73 +411,37 @@ function prevWeekSlug(slug: string): string | null {
   return weekSlugFromDate(prevMonday);
 }
 
-/* ── Fetch snapshots from Supabase ──────────────────────────────────────── */
+/* ── Fetch snapshots from Turso ─────────────────────────────────────────── */
 
 async function fetchSnapshot(slug: string, timeoutMs = 2500): Promise<WeeklySnapshot | null> {
-  const sb = getSupabase();
-  if (!sb) return null;
-
-  const controller = new AbortController();
-  let timer: NodeJS.Timeout | null = null;
-  const timeoutPromise = new Promise<{ data: null; error: Error }>((_, reject) => {
-    timer = setTimeout(() => {
-      controller.abort();
-      reject(new Error(`fetchSnapshot timed out after ${timeoutMs}ms`));
-    }, timeoutMs);
-  });
+  if (!isTursoConfigured()) return null;
 
   try {
-    const queryPromise = sb
-      .from('weekly_snapshots')
-      .select('week_slug, snapshot_date, sites_data, category_totals, total_rate, outage_count, ai_stories, intraweek_metrics')
-      .eq('week_slug', slug)
-      .abortSignal(controller.signal)
-      .single();
-
-    const result = (await Promise.race([queryPromise, timeoutPromise])) as {
-      data: Record<string, unknown> | null;
-      error: { message: string } | null;
-    };
-    if (timer) clearTimeout(timer);
-
-    if (result.error || !result.data) return null;
-    const data = result.data;
-    
-    // Safely parse JSONB fields if returned as string-encoded JSON
-    const sites_data = typeof data.sites_data === 'string' ? JSON.parse(data.sites_data as string) : data.sites_data;
-    const category_totals = typeof data.category_totals === 'string' ? JSON.parse(data.category_totals as string) : data.category_totals;
-    const ai_stories = data.ai_stories ? (typeof data.ai_stories === 'string' ? JSON.parse(data.ai_stories as string) : data.ai_stories) : undefined;
-    const intraweek_metrics = data.intraweek_metrics
-      ? (typeof data.intraweek_metrics === 'string' ? JSON.parse(data.intraweek_metrics as string) : data.intraweek_metrics)
-      : null;
-
-    if (!Array.isArray(sites_data)) {
-      return null;
-    }
-
-    return {
-      ...data,
-      sites_data,
-      category_totals,
-      ai_stories,
-      intraweek_metrics,
-    } as WeeklySnapshot;
+    const rs = await executeWithTimeout(
+      `SELECT week_slug, snapshot_date, sites_data, category_totals, total_rate, outage_count, ai_stories, intraweek_metrics
+       FROM weekly_snapshots
+       WHERE week_slug = ?
+       LIMIT 1`,
+      [slug],
+      timeoutMs
+    );
+    const data = rs ? rowToObject<Record<string, unknown>>(rs) : null;
+    if (!data) return null;
+    return hydrateSnapshotRow(data);
   } catch {
-    if (timer) clearTimeout(timer);
     return null;
   }
 }
 
 /**
- * Executes a single batched PostgREST query protected by a 2500ms timeout guard and AbortSignal.
+ * Executes a single batched query protected by a 2500ms timeout guard.
  * Queries snapshots across multi-period horizons: current (T), WoW (T-1), MoM (T-4), QoQ (T-13), and YoY (T-52).
  */
 export async function fetchMultiHorizonSnapshots(
   currentSlug: string,
   timeoutMs = 2500
 ): Promise<MultiHorizonSnapshots> {
-  const sb = getSupabase();
-  if (!sb) {
+  if (!isTursoConfigured()) {
     return { current: null, wow: null, mom: null, qoq: null, yoy: null };
   }
 
@@ -468,52 +454,30 @@ export async function fetchMultiHorizonSnapshots(
     new Set([currentSlug, wowSlug, momSlug, qoqSlug, yoySlug].filter(Boolean) as string[])
   );
 
-  const controller = new AbortController();
-  let timeoutId: NodeJS.Timeout | null = null;
-
-  const timeoutPromise = new Promise<{ data: null; error: Error }>((_, reject) => {
-    timeoutId = setTimeout(() => {
-      controller.abort();
-      reject(new Error(`fetchMultiHorizonSnapshots timed out after ${timeoutMs}ms`));
-    }, timeoutMs);
-  });
+  if (targetSlugs.length === 0) {
+    return { current: null, wow: null, mom: null, qoq: null, yoy: null };
+  }
 
   try {
-    const queryPromise = sb
-      .from('weekly_snapshots')
-      .select('week_slug, snapshot_date, sites_data, category_totals, total_rate, outage_count, ai_stories, intraweek_metrics')
-      .in('week_slug', targetSlugs)
-      .abortSignal(controller.signal);
+    const placeholders = targetSlugs.map(() => '?').join(', ');
+    const rs = await executeWithTimeout(
+      `SELECT week_slug, snapshot_date, sites_data, category_totals, total_rate, outage_count, ai_stories, intraweek_metrics
+       FROM weekly_snapshots
+       WHERE week_slug IN (${placeholders})`,
+      targetSlugs,
+      timeoutMs
+    );
 
-    const result = (await Promise.race([queryPromise, timeoutPromise])) as {
-      data: Record<string, unknown>[] | null;
-      error: { message: string } | null;
-    };
-
-    if (timeoutId) clearTimeout(timeoutId);
-
-    if (result.error || !result.data) {
-      console.warn('[MultiHorizon] PostgREST query warning:', result.error?.message);
+    if (!rs) {
       return { current: null, wow: null, mom: null, qoq: null, yoy: null };
     }
 
+    const rows = rowsToObjects<Record<string, unknown>>(rs);
     const map = new Map<string, WeeklySnapshot>();
-    for (const raw of result.data) {
-      const sites_data = typeof raw.sites_data === 'string' ? JSON.parse(raw.sites_data as string) : raw.sites_data;
-      const category_totals = typeof raw.category_totals === 'string' ? JSON.parse(raw.category_totals as string) : raw.category_totals;
-      const ai_stories = raw.ai_stories ? (typeof raw.ai_stories === 'string' ? JSON.parse(raw.ai_stories as string) : raw.ai_stories) : undefined;
-      const intraweek_metrics = raw.intraweek_metrics
-        ? (typeof raw.intraweek_metrics === 'string' ? JSON.parse(raw.intraweek_metrics as string) : raw.intraweek_metrics)
-        : null;
-
-      if (Array.isArray(sites_data)) {
-        map.set(raw.week_slug as string, {
-          ...raw,
-          sites_data,
-          category_totals,
-          ai_stories,
-          intraweek_metrics,
-        } as WeeklySnapshot);
+    for (const raw of rows) {
+      const hydrated = hydrateSnapshotRow(raw);
+      if (hydrated) {
+        map.set(hydrated.week_slug, hydrated);
       }
     }
 
@@ -525,7 +489,6 @@ export async function fetchMultiHorizonSnapshots(
       yoy: yoySlug ? map.get(yoySlug) || null : null,
     };
   } catch (err) {
-    if (timeoutId) clearTimeout(timeoutId);
     console.warn('[MultiHorizon] Query error or timeout:', err);
     return { current: null, wow: null, mom: null, qoq: null, yoy: null };
   }
@@ -533,36 +496,20 @@ export async function fetchMultiHorizonSnapshots(
 
 /** Fetch recent snapshots to compute rolling historical health baselines */
 async function fetchRecentSnapshots(limit = 8, timeoutMs = 2500): Promise<WeeklySnapshot[]> {
-  const sb = getSupabase();
-  if (!sb) return [];
-
-  const controller = new AbortController();
-  let timer: NodeJS.Timeout | null = null;
-  const timeoutPromise = new Promise<{ data: null; error: Error }>((_, reject) => {
-    timer = setTimeout(() => {
-      controller.abort();
-      reject(new Error(`fetchRecentSnapshots timed out after ${timeoutMs}ms`));
-    }, timeoutMs);
-  });
+  if (!isTursoConfigured()) return [];
 
   try {
-    const queryPromise = sb
-      .from('weekly_snapshots')
-      .select('week_slug, snapshot_date, outage_count, total_rate')
-      .order('snapshot_date', { ascending: false })
-      .limit(limit)
-      .abortSignal(controller.signal);
-
-    const result = (await Promise.race([queryPromise, timeoutPromise])) as {
-      data: WeeklySnapshot[] | null;
-      error: { message: string } | null;
-    };
-    if (timer) clearTimeout(timer);
-
-    if (result.error || !result.data) return [];
-    return result.data as WeeklySnapshot[];
+    const rs = await executeWithTimeout(
+      `SELECT week_slug, snapshot_date, outage_count, total_rate
+       FROM weekly_snapshots
+       ORDER BY snapshot_date DESC
+       LIMIT ?`,
+      [limit],
+      timeoutMs
+    );
+    if (!rs) return [];
+    return rowsToObjects<WeeklySnapshot>(rs);
   } catch {
-    if (timer) clearTimeout(timer);
     return [];
   }
 }
@@ -1072,73 +1019,50 @@ export function computeMultiPeriodBaselines(
 }
 
 /**
- * Queries sovereign country rankings from public.country_rankings protected by timeout guard.
+ * Queries sovereign country rankings from country_rankings protected by timeout guard.
  */
 export async function fetchSovereignCountryRankings(timeoutMs = 2500): Promise<CountryRankingRow[]> {
-  const sb = getSupabase();
-  if (!sb) return [];
-
-  const controller = new AbortController();
-  let timer: NodeJS.Timeout | null = null;
-  const timeoutPromise = new Promise<{ data: null; error: Error }>((_, reject) => {
-    timer = setTimeout(() => {
-      controller.abort();
-      reject(new Error(`fetchSovereignCountryRankings timed out after ${timeoutMs}ms`));
-    }, timeoutMs);
-  });
+  if (!isTursoConfigured()) return [];
 
   try {
-    const queryPromise = sb
-      .from('country_rankings')
-      .select('cf_code, site_ids, source, updated_at')
-      .abortSignal(controller.signal);
-
-    const result = (await Promise.race([queryPromise, timeoutPromise])) as {
-      data: CountryRankingRow[] | null;
-      error: { message: string } | null;
-    };
-    if (timer) clearTimeout(timer);
-
-    if (result.error || !result.data) return [];
-    return result.data as CountryRankingRow[];
+    const rs = await executeWithTimeout(
+      'SELECT cf_code, site_ids, source, updated_at FROM country_rankings',
+      [],
+      timeoutMs
+    );
+    if (!rs) return [];
+    const rows = rowsToObjects<{
+      cf_code: string;
+      site_ids: unknown;
+      source: string;
+      updated_at: string;
+    }>(rs);
+    return rows.map((r) => ({
+      cf_code: r.cf_code,
+      site_ids: parseJsonField<string[]>(r.site_ids, []),
+      source: r.source,
+      updated_at: r.updated_at,
+    }));
   } catch {
-    if (timer) clearTimeout(timer);
     return [];
   }
 }
 
 /**
- * Queries Core Web Vitals telemetry from public.site_webvitals protected by timeout guard.
+ * Queries Core Web Vitals telemetry from site_webvitals protected by timeout guard.
  */
 export async function fetchWebVitalsTelemetry(timeoutMs = 2500): Promise<SiteWebVitalsRow[]> {
-  const sb = getSupabase();
-  if (!sb) return [];
-
-  const controller = new AbortController();
-  let timer: NodeJS.Timeout | null = null;
-  const timeoutPromise = new Promise<{ data: null; error: Error }>((_, reject) => {
-    timer = setTimeout(() => {
-      controller.abort();
-      reject(new Error(`fetchWebVitalsTelemetry timed out after ${timeoutMs}ms`));
-    }, timeoutMs);
-  });
+  if (!isTursoConfigured()) return [];
 
   try {
-    const queryPromise = sb
-      .from('site_webvitals')
-      .select('site_id, lcp_p75, inp_p75, cls_p75, lcp_rating, inp_rating, cls_rating, cwv_grade, fetched_at')
-      .abortSignal(controller.signal);
-
-    const result = (await Promise.race([queryPromise, timeoutPromise])) as {
-      data: SiteWebVitalsRow[] | null;
-      error: { message: string } | null;
-    };
-    if (timer) clearTimeout(timer);
-
-    if (result.error || !result.data) return [];
-    return result.data as SiteWebVitalsRow[];
+    const rs = await executeWithTimeout(
+      'SELECT site_id, lcp_p75, inp_p75, cls_p75, lcp_rating, inp_rating, cls_rating, cwv_grade, fetched_at FROM site_webvitals',
+      [],
+      timeoutMs
+    );
+    if (!rs) return [];
+    return rowsToObjects<SiteWebVitalsRow>(rs);
   } catch {
-    if (timer) clearTimeout(timer);
     return [];
   }
 }
@@ -1263,37 +1187,24 @@ export function computeWebVitalsTelemetry(
 }
 
 /**
- * Queries Wikipedia mindshare telemetry from public.site_wiki_views protected by timeout guard.
+ * Queries Wikipedia mindshare telemetry from site_wiki_views protected by timeout guard.
  */
 export async function fetchWikiMindshareTelemetry(timeoutMs = 2500): Promise<SiteWikiViewsRow[]> {
-  const sb = getSupabase();
-  if (!sb) return [];
-
-  const controller = new AbortController();
-  let timer: NodeJS.Timeout | null = null;
-  const timeoutPromise = new Promise<{ data: null; error: Error }>((_, reject) => {
-    timer = setTimeout(() => {
-      controller.abort();
-      reject(new Error(`fetchWikiMindshareTelemetry timed out after ${timeoutMs}ms`));
-    }, timeoutMs);
-  });
+  if (!isTursoConfigured()) return [];
 
   try {
-    const queryPromise = sb
-      .from('site_wiki_views')
-      .select('site_id, article_title, daily_views, monthly_avg, trend_pct, fetched_at')
-      .abortSignal(controller.signal);
-
-    const result = (await Promise.race([queryPromise, timeoutPromise])) as {
-      data: SiteWikiViewsRow[] | null;
-      error: { message: string } | null;
-    };
-    if (timer) clearTimeout(timer);
-
-    if (result.error || !result.data) return [];
-    return result.data as SiteWikiViewsRow[];
+    const rs = await executeWithTimeout(
+      'SELECT site_id, article_title, daily_views, monthly_avg, trend_pct, fetched_at FROM site_wiki_views',
+      [],
+      timeoutMs
+    );
+    if (!rs) return [];
+    const rows = rowsToObjects<SiteWikiViewsRow & { daily_views: unknown }>(rs);
+    return rows.map((r) => ({
+      ...r,
+      daily_views: parseJsonField<{ date: string; views: number }[]>(r.daily_views, []),
+    }));
   } catch {
-    if (timer) clearTimeout(timer);
     return [];
   }
 }
@@ -2200,46 +2111,31 @@ async function generateStaticReport(monday: Date, week: number, year: number, sl
 
 /* ── Slug utilities (used by page.tsx) ──────────────────────────────────── */
 
-/** Get available report slugs (from Supabase + fallback date generation) */
+/** Get available report slugs (from Turso + fallback date generation) */
 export async function getReportSlugs(timeoutMs = 2500): Promise<string[]> {
-  const sb = getSupabase();
   const dateSlugs = getDateBasedSlugs();
 
-  if (!sb) return dateSlugs;
-
-  const controller = new AbortController();
-  let timer: NodeJS.Timeout | null = null;
-  const timeoutPromise = new Promise<{ data: null; error: Error }>((_, reject) => {
-    timer = setTimeout(() => {
-      controller.abort();
-      reject(new Error(`getReportSlugs timed out after ${timeoutMs}ms`));
-    }, timeoutMs);
-  });
+  if (!isTursoConfigured()) return dateSlugs;
 
   try {
-    const queryPromise = sb
-      .from('weekly_snapshots')
-      .select('week_slug')
-      .order('snapshot_date', { ascending: false })
-      .limit(52)
-      .abortSignal(controller.signal);
+    const rs = await executeWithTimeout(
+      `SELECT week_slug
+       FROM weekly_snapshots
+       ORDER BY snapshot_date DESC
+       LIMIT 52`,
+      [],
+      timeoutMs
+    );
+    if (!rs) return dateSlugs;
 
-    const result = (await Promise.race([queryPromise, timeoutPromise])) as {
-      data: { week_slug: string }[] | null;
-      error: { message: string } | null;
-    };
-    if (timer) clearTimeout(timer);
+    const rows = rowsToObjects<{ week_slug: string }>(rs);
+    if (rows.length === 0) return dateSlugs;
 
-    if (result.error || !result.data || result.data.length === 0) return dateSlugs;
-
-    const dbSlugs = result.data.map((d: { week_slug: string }) => d.week_slug);
-    // Merge: DB slugs first, then fill in any missing date-based ones
+    const dbSlugs = rows.map((d) => d.week_slug);
     const allSlugs = [...new Set([...dbSlugs, ...dateSlugs])];
-    // Sort descending (most recent first)
     allSlugs.sort((a, b) => b.localeCompare(a));
     return allSlugs;
   } catch {
-    if (timer) clearTimeout(timer);
     return dateSlugs;
   }
 }
@@ -2261,68 +2157,74 @@ export const parsReportSlug = parseReportSlug;
 
 /** Retrieve summarized metadata for report archive listings */
 export async function getReportSummaries(limit = 12): Promise<ReportArchiveItem[]> {
-  const sb = getSupabase();
   const slugs = await getReportSlugs();
   const targetSlugs = slugs.slice(0, limit);
 
-  if (sb) {
+  if (isTursoConfigured() && targetSlugs.length > 0) {
     try {
-      const { data, error } = await sb
-        .from('weekly_snapshots')
-        .select('week_slug, snapshot_date, total_rate, outage_count, ai_stories')
-        .in('week_slug', targetSlugs)
-        .order('snapshot_date', { ascending: false });
+      const placeholders = targetSlugs.map(() => '?').join(', ');
+      const rs = await executeWithTimeout(
+        `SELECT week_slug, snapshot_date, total_rate, outage_count, ai_stories
+         FROM weekly_snapshots
+         WHERE week_slug IN (${placeholders})
+         ORDER BY snapshot_date DESC`,
+        targetSlugs,
+        2500
+      );
 
-      if (!error && data && data.length > 0) {
-        const snapshotMap = new Map(data.map((d: { week_slug: string }) => [d.week_slug, d]));
-        return targetSlugs.map((slug) => {
-          const parsed = parseReportSlug(slug);
-          const monday = parsed || new Date();
-          const { week, year } = getISOWeek(monday);
-          const snap = snapshotMap.get(slug) as {
-            snapshot_date?: string;
-            total_rate?: number;
-            outage_count?: number;
-            ai_stories?: string | { title: string }[];
-          } | undefined;
+      if (rs) {
+        const data = rowsToObjects<{
+          week_slug: string;
+          snapshot_date?: string;
+          total_rate?: number;
+          outage_count?: number;
+          ai_stories?: unknown;
+        }>(rs);
 
-          if (snap) {
-            let leadStory: string | undefined;
-            if (snap.ai_stories) {
-              const parsedStories = typeof snap.ai_stories === 'string' ? JSON.parse(snap.ai_stories) : snap.ai_stories;
+        if (data.length > 0) {
+          const snapshotMap = new Map(data.map((d) => [d.week_slug, d]));
+          return targetSlugs.map((slug) => {
+            const parsed = parseReportSlug(slug);
+            const monday = parsed || new Date();
+            const { week, year } = getISOWeek(monday);
+            const snap = snapshotMap.get(slug);
+
+            if (snap) {
+              let leadStory: string | undefined;
+              const parsedStories = parseJsonField<{ title: string }[]>(snap.ai_stories, []);
               if (Array.isArray(parsedStories) && parsedStories.length > 0) {
                 leadStory = parsedStories[0].title;
               }
+
+              return {
+                slug,
+                weekNumber: week,
+                year,
+                publishedDate: snap.snapshot_date || monday.toISOString(),
+                headline: `The Weekly Internet Pulse: Week ${week}, ${year}`,
+                subheadline: `Real-time traffic insights for the week of ${formatDate(monday)}`,
+                totalRate: snap.total_rate || 0,
+                healthScore: computeHealthScore(snap.outage_count || 0),
+                leadStoryTitle: leadStory,
+                outageCount: snap.outage_count || 0,
+                isLive: true,
+              };
             }
 
             return {
               slug,
               weekNumber: week,
               year,
-              publishedDate: snap.snapshot_date || monday.toISOString(),
+              publishedDate: monday.toISOString(),
               headline: `The Weekly Internet Pulse: Week ${week}, ${year}`,
               subheadline: `Real-time traffic insights for the week of ${formatDate(monday)}`,
-              totalRate: snap.total_rate || 0,
-              healthScore: computeHealthScore(snap.outage_count || 0),
-              leadStoryTitle: leadStory,
-              outageCount: snap.outage_count || 0,
-              isLive: true,
+              totalRate: 15400000,
+              healthScore: 94,
+              outageCount: 0,
+              isLive: false,
             };
-          }
-
-          return {
-            slug,
-            weekNumber: week,
-            year,
-            publishedDate: monday.toISOString(),
-            headline: `The Weekly Internet Pulse: Week ${week}, ${year}`,
-            subheadline: `Real-time traffic insights for the week of ${formatDate(monday)}`,
-            totalRate: 15400000,
-            healthScore: 94,
-            outageCount: 0,
-            isLive: false,
-          };
-        });
+          });
+        }
       }
     } catch {
       // Fall through to fallback

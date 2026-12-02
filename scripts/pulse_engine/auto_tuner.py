@@ -5,7 +5,7 @@ from pathlib import Path
 root_dir = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(root_dir))
 
-from scripts.pulse_engine.config import SUPABASE_KEY, SUPABASE_URL
+from scripts.pulse_engine.config import TURSO_AUTH_TOKEN, TURSO_DATABASE_URL
 from scripts.pulse_engine.pti_model import normalize_category
 from scripts.pulse_engine.signals import (
     fetch_cloudflare_radar_ranks,
@@ -13,8 +13,8 @@ from scripts.pulse_engine.signals import (
     merge_rank_sources,
     parse_domain,
 )
+from scripts.pulse_engine.turso_client import TursoClient
 from scripts.pulse_engine.validation import KNOWN_BENCHMARKS, run_validation
-from supabase import create_client
 
 ANCHOR_MONTHLY = 85_000_000_000
 
@@ -24,12 +24,11 @@ def run_auto_tuner():
     print("=" * 60)
 
     print("[1/3] Fetching rank signals and known benchmarks...")
-    if not SUPABASE_URL or not SUPABASE_KEY:
-        print("[Auto-Tuner Warning] Missing Supabase credentials. Skipping auto-tuner.")
+    if not TURSO_DATABASE_URL or not TURSO_AUTH_TOKEN:
+        print("[Auto-Tuner Warning] Missing Turso credentials. Skipping auto-tuner.")
         return
-    supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
-    res = supabase.table('sites').select('*').execute()
-    sites = res.data or []
+    db = TursoClient(TURSO_DATABASE_URL, TURSO_AUTH_TOKEN)
+    sites = db.execute("SELECT * FROM sites")
 
     cf_ranks = fetch_cloudflare_radar_ranks()
     tranco_ranks = fetch_tranco_ranks(top_n=5000)

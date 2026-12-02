@@ -20,11 +20,11 @@ from pathlib import Path
 root_dir = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(root_dir))
 
-from scripts.pulse_engine.config import SUPABASE_KEY, SUPABASE_URL
+from scripts.pulse_engine.config import TURSO_AUTH_TOKEN, TURSO_DATABASE_URL
 from scripts.pulse_engine.live_rank import compute_live, resolve_tranco_domains
 from scripts.pulse_engine.signals import fetch_tranco_list
 from scripts.pulse_engine.static_baselines import BASELINE_ANCHOR_DATE, STATIC_BASELINES
-from supabase import create_client
+from scripts.pulse_engine.turso_client import TursoClient
 
 MIN_CHANGE_PCT = 5.0
 BASELINES_PATH = Path(__file__).parent / "static_baselines.py"
@@ -53,12 +53,12 @@ def run_baseline_update():
     print(f"Current anchor date: {BASELINE_ANCHOR_DATE}")
     print("=" * 60)
 
-    if not SUPABASE_URL or not SUPABASE_KEY:
-        print("[Error] Supabase credentials missing.")
+    if not TURSO_DATABASE_URL or not TURSO_AUTH_TOKEN:
+        print("[Error] Turso credentials missing.")
         return
 
-    supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
-    rows = supabase.table("sites").select("id, url").execute().data or []
+    db = TursoClient(TURSO_DATABASE_URL, TURSO_AUTH_TOKEN)
+    rows = db.execute("SELECT id, url FROM sites")
     urls = {r["id"]: r.get("url", "") for r in rows}
     print(f"[1/3] {len(STATIC_BASELINES)} baselines, {len(urls)} DB urls.")
 

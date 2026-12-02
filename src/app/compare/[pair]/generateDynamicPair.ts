@@ -4,30 +4,23 @@
  * Generates a ComparePair for any two valid site IDs not already in pairs.ts.
  *
  * Optimization strategy (avoids redundant Groq API calls):
- *   1. Check `compare_cache` Supabase table first.
- *   2. If a cached row exists → return it immediately (zero Groq calls).
- *   3. If not → call Groq to generate verdict + 3 FAQs.
+ *   1. Check `compare_cache` Turso table first.
+ *   2. If a cached row exists -> return it immediately (zero Groq calls).
+ *   3. If not -> call Groq to generate verdict + 3 FAQs.
  *   4. Store the result in `compare_cache` so future builds/requests use the cache.
- *
- * Groq is called AT MOST ONCE per pair, ever.
- * The cache lives in Supabase, so it survives deploys and cold starts.
  */
 
-import { createClient } from '@supabase/supabase-js';
+import {
+  executeWithTimeout,
+  getTurso,
+  isTursoConfigured,
+  parseJsonField,
+  rowToObject,
+  rowsToObjects,
+} from '../../../lib/turso';
 import { ComparePair } from '../data/pairs';
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-const supabaseKey =
-  process.env.SUPABASE_SERVICE_ROLE_KEY ||
-  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-  '';
-
 const groqApiKey = process.env.GROQ_API_KEY || '';
-
-function getSupabase() {
-  if (!supabaseUrl || !supabaseKey) return null;
-  return createClient(supabaseUrl, supabaseKey);
-}
 
 interface SiteBasic {
   id: string;
@@ -94,23 +87,24 @@ Return ONLY valid JSON with this exact structure (no markdown, no extra text):
 }
 
 /**
- * Fetches both sites from Supabase by ID.
+ * Fetches both sites from Turso by ID.
  * Returns null if either site doesn't exist.
  */
 async function fetchSitePair(
   siteAId: string,
   siteBId: string,
 ): Promise<{ siteA: SiteBasic; siteB: SiteBasic } | null> {
-  const sb = getSupabase();
-  if (!sb) return null;
+  if (!isTursoConfigured()) return null;
 
   try {
-    const { data, error } = await sb
-      .from('sites')
-      .select('id, name, baseline, rank, category')
-      .in('id', [siteAId, siteBId]);
-
-    if (error || !data || data.length < 2) return null;
+    const rs = await executeWithTimeout(
+      'SELECT id, name, baseline, rank, category FROM sites WHERE id IN (?, ?)',
+      [siteAId, siteBId],
+      2500
+    );
+    if (!rs) return null;
+    const data = rowsToObjects<SiteBasic>(rs);
+    if (data.length < 2) return null;
     const a = data.find((s) => s.id === siteAId);
     const b = data.find((s) => s.id === siteBId);
     if (!a || !b) return null;
@@ -210,16 +204,25 @@ export async function generateDynamicPair(
   siteBId: string,
 ): Promise<ComparePair | null> {
   const slug = `${siteAId}-vs-${siteBId}`;
-  const sb = getSupabase();
 
-  // 1. Check Supabase cache
-  if (sb) {
+  // 1. Check Turso cache
+  if (isTursoConfigured()) {
     try {
-      const { data: cached } = await sb
-        .from('compare_cache')
-        .select('pair_slug, site_a_id, site_b_id, verdict, context, faq')
-        .eq('pair_slug', slug)
-        .single();
+      const rs = await executeWithTimeout(
+        'SELECT pair_slug, site_a_id, site_b_id, verdict, context, faq FROM compare_cache WHERE pair_slug = ? LIMIT 1',
+        [slug],
+        2500
+      );
+      const cached = rs
+        ? rowToObject<{
+            pair_slug: string;
+            site_a_id: string;
+            site_b_id: string;
+            verdict: string;
+            context: string;
+            faq: unknown;
+          }>(rs)
+        : null;
 
       if (cached && !isBasicFallbackVerdict(cached.verdict)) {
         return {
@@ -228,7 +231,7 @@ export async function generateDynamicPair(
           siteBId: cached.site_b_id,
           verdict: cached.verdict,
           context: cached.context,
-          faq: cached.faq as { q: string; a: string }[],
+          faq: parseJsonField<{ q: string; a: string }[]>(cached.faq, []),
         };
       }
     } catch {
@@ -236,7 +239,7 @@ export async function generateDynamicPair(
     }
   }
 
-  // 2. Fetch both sites from Supabase
+  // 2. Fetch both sites from Turso
   const pair = await fetchSitePair(siteAId, siteBId);
   if (!pair) return null;
 
@@ -252,21 +255,28 @@ export async function generateDynamicPair(
   const faq: { q: string; a: string }[] =
     generated?.faq ?? synthesizeAnalyticalFaq(pair.siteA, pair.siteB);
 
-  // 4. Store in Supabase cache for all future builds/requests
-  if (sb) {
+  // 4. Store in Turso cache for all future builds/requests
+  const db = getTurso();
+  if (db) {
     try {
-      await sb.from('compare_cache').upsert(
-        {
-          pair_slug: slug,
-          site_a_id: siteAId,
-          site_b_id: siteBId,
+      await db.execute({
+        sql: `INSERT INTO compare_cache (pair_slug, site_a_id, site_b_id, verdict, context, faq, generated_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?)
+              ON CONFLICT(pair_slug) DO UPDATE SET
+                verdict = excluded.verdict,
+                context = excluded.context,
+                faq = excluded.faq,
+                generated_at = excluded.generated_at`,
+        args: [
+          slug,
+          siteAId,
+          siteBId,
           verdict,
           context,
-          faq,
-          generated_at: new Date().toISOString(),
-        },
-        { onConflict: 'pair_slug' },
-      );
+          JSON.stringify(faq),
+          new Date().toISOString(),
+        ],
+      });
     } catch {
       // Non-fatal - page still renders even if cache write fails
     }

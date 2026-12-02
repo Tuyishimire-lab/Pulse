@@ -1,5 +1,12 @@
+import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import {
+  getTurso,
+  isTursoConfigured,
+  parseJsonField,
+  rowToObject,
+  rowsToObjects,
+} from '../../../../lib/turso';
 import { parseDomain } from '../../../../utils/domain';
 import { generateAIStories, SiteSnapshot, CategoryTotal } from '../../../../utils/groqAnalysis';
 import { ALL_COUNTRIES, CountryData } from '../../../top-sites/data/countries';
@@ -11,11 +18,6 @@ import {
   calculateDomainMetrics,
   synthesizeCircadianSamplePoints,
 } from '../../../report/data/reportGenerator';
-
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || '';
-const isSupabaseConfigured = !!(supabaseUrl && supabaseKey);
-const supabase = createClient(supabaseUrl || 'https://placeholder.supabase.co', supabaseKey || 'placeholder');
 
 interface CronSiteRow {
   id: string;
@@ -135,7 +137,8 @@ export async function GET(request: Request) {
   const authError = cronAuthError(request);
   if (authError) return authError;
 
-  if (!isSupabaseConfigured) {
+  const db = getTurso();
+  if (!isTursoConfigured() || !db) {
     return NextResponse.json(
       { success: false, message: 'Database client is not configured' },
       { status: 500 }
@@ -143,16 +146,18 @@ export async function GET(request: Request) {
   }
 
   try {
-    // 1. Fetch all current sites from Supabase
-    const { data: rawSites, error: fetchError } = await supabase
-      .from('sites')
-      .select('*')
-      .order('rank', { ascending: true });
+    // 1. Fetch all current sites from Turso
+    const sitesRs = await db.execute('SELECT * FROM sites ORDER BY rank ASC');
+    const rawSites = rowsToObjects<Record<string, unknown>>(sitesRs);
 
-    if (fetchError || !rawSites || rawSites.length === 0) {
-      throw new Error(fetchError?.message || 'No sites found in database');
+    if (!rawSites || rawSites.length === 0) {
+      throw new Error('No sites found in database');
     }
-    const sites = rawSites as CronSiteRow[];
+    const sites: CronSiteRow[] = rawSites.map((r) => ({
+      ...(r as unknown as CronSiteRow),
+      keywords: parseJsonField<string[] | null>(r.keywords, null),
+      rank_history: parseJsonField<{ rank: number; date: string }[]>(r.rank_history, []),
+    }));
 
     // Global site ranks, baselines, and rates are authoritatively managed by the
     // Pulse Traffic Index Python engine (scripts/pulse_engine/run_engine.py).
@@ -240,13 +245,22 @@ export async function GET(request: Request) {
         }
 
         if (countryRows.length > 0) {
-          const { error: upsertErr } = await supabase
-            .from('country_rankings')
-            .upsert(countryRows, { onConflict: 'cf_code' });
-          if (upsertErr) {
-            console.warn('Unified Cron: Bulk country_rankings upsert warning:', upsertErr);
-          } else {
+          try {
+            const stmts = countryRows.map((cr) => ({
+              sql: `INSERT INTO country_rankings (cf_code, site_ids, source, updated_at)
+                    VALUES (?, ?, ?, ?)
+                    ON CONFLICT(cf_code) DO UPDATE SET
+                      site_ids = excluded.site_ids,
+                      source = excluded.source,
+                      updated_at = excluded.updated_at`,
+              args: [cr.cf_code, JSON.stringify(cr.site_ids), cr.source, cr.updated_at],
+            }));
+            for (let j = 0; j < stmts.length; j += 100) {
+              await db.batch(stmts.slice(j, j + 100), 'write');
+            }
             countriesRefreshed = countryRows.length;
+          } catch (upsertErr) {
+            console.warn('Unified Cron: Bulk country_rankings upsert warning:', upsertErr);
           }
         }
 
@@ -315,13 +329,16 @@ export async function GET(request: Request) {
         })
       );
 
-      const keywordUpdates = sitesNeedingKeywords
+      const keywordStmts = sitesNeedingKeywords
         .filter((s) => finalKeywordsMap[s.id] && finalKeywordsMap[s.id].length > 0)
-        .map((s) => supabase.from('sites').update({ keywords: finalKeywordsMap[s.id] }).eq('id', s.id));
+        .map((s) => ({
+          sql: 'UPDATE sites SET keywords = ? WHERE id = ?',
+          args: [JSON.stringify(finalKeywordsMap[s.id]), s.id],
+        }));
 
-      if (keywordUpdates.length > 0) {
-        await Promise.all(keywordUpdates);
-        console.log(`Unified Cron: Enriched keywords for ${keywordUpdates.length} sites.`);
+      if (keywordStmts.length > 0) {
+        await db.batch(keywordStmts, 'write');
+        console.log(`Unified Cron: Enriched keywords for ${keywordStmts.length} sites.`);
       }
     }
 
@@ -349,44 +366,53 @@ export async function GET(request: Request) {
       });
     }
 
-    const insertChunkSize = 400;
+    const insertChunkSize = 100;
     for (let i = 0; i < historyInsertions.length; i += insertChunkSize) {
       const chunk = historyInsertions.slice(i, i + insertChunkSize);
-      const { error: historyError } = await supabase
-        .from('traffic_history')
-        .insert(chunk);
-
-      if (historyError) {
+      try {
+        await db.batch(
+          chunk.map((item) => ({
+            sql: `INSERT INTO traffic_history (id, site_id, timestamp, visits_percentage)
+                  VALUES (?, ?, ?, ?)`,
+            args: [crypto.randomUUID(), item.site_id, item.timestamp, item.visits_percentage],
+          })),
+          'write'
+        );
+      } catch (historyError) {
         console.error('Unified Cron: Failed to insert history chunk:', historyError);
       }
     }
 
     // ── 5. Persist rank_history for sparkline tracking (keep last 7 entries) ──
-    const rankHistoryUpdates = sites.map((site) => {
-      const existingHistory: { rank: number; date: string }[] = Array.isArray(site.rank_history) ? site.rank_history : [];
-      const todayStr = now.toISOString().split('T')[0];
-      if (existingHistory.some((h) => h.date === todayStr)) return null;
-      const updated = [...existingHistory.slice(-6), { rank: site.rank, date: todayStr }];
-      return supabase.from('sites').update({ rank_history: updated }).eq('id', site.id);
-    }).filter(Boolean);
+    const rankHistoryStmts = sites
+      .map((site) => {
+        const existingHistory: { rank: number; date: string }[] = Array.isArray(site.rank_history) ? site.rank_history : [];
+        const todayStr = now.toISOString().split('T')[0];
+        if (existingHistory.some((h) => h.date === todayStr)) return null;
+        const updated = [...existingHistory.slice(-6), { rank: site.rank, date: todayStr }];
+        return {
+          sql: 'UPDATE sites SET rank_history = ? WHERE id = ?',
+          args: [JSON.stringify(updated), site.id],
+        };
+      })
+      .filter((x): x is { sql: string; args: [string, string] } => x !== null);
 
-    if (rankHistoryUpdates.length > 0) {
-      for (let i = 0; i < rankHistoryUpdates.length; i += 20) {
-        await Promise.all(rankHistoryUpdates.slice(i, i + 20));
+    if (rankHistoryStmts.length > 0) {
+      for (let i = 0; i < rankHistoryStmts.length; i += 50) {
+        await db.batch(rankHistoryStmts.slice(i, i + 50), 'write');
       }
-      console.log(`Unified Cron: Updated rank_history for ${rankHistoryUpdates.length} sites.`);
+      console.log(`Unified Cron: Updated rank_history for ${rankHistoryStmts.length} sites.`);
     }
 
     // ── 6. Fallback site_history snapshot (only if engine hasn't written one in >20h) ──
     try {
-      const { data: latestSh } = await supabase
-        .from('site_history')
-        .select('recorded_at')
-        .order('recorded_at', { ascending: false })
-        .limit(1);
+      const latestShRs = await db.execute(
+        'SELECT recorded_at FROM site_history ORDER BY recorded_at DESC LIMIT 1'
+      );
+      const latestShRow = rowToObject<{ recorded_at: string }>(latestShRs);
 
-      const latestShAgeMs = latestSh?.[0]?.recorded_at
-        ? now.getTime() - new Date(latestSh[0].recorded_at).getTime()
+      const latestShAgeMs = latestShRow?.recorded_at
+        ? now.getTime() - new Date(latestShRow.recorded_at).getTime()
         : Infinity;
 
       if (latestShAgeMs > 20 * 60 * 60 * 1000) {
@@ -398,11 +424,19 @@ export async function GET(request: Request) {
           recorded_at: siteHistoryTimestamp,
         }));
 
-        const siteHistoryChunkSize = 200;
+        const siteHistoryChunkSize = 100;
         for (let i = 0; i < siteHistoryRows.length; i += siteHistoryChunkSize) {
           const chunk = siteHistoryRows.slice(i, i + siteHistoryChunkSize);
-          const { error: shErr } = await supabase.from('site_history').insert(chunk);
-          if (shErr) {
+          try {
+            await db.batch(
+              chunk.map((item) => ({
+                sql: `INSERT INTO site_history (id, site_id, recorded_at, rank, rate)
+                      VALUES (?, ?, ?, ?, ?)`,
+                args: [crypto.randomUUID(), item.site_id, item.recorded_at, item.rank, item.rate],
+              })),
+              'write'
+            );
+          } catch (shErr) {
             console.error('Unified Cron: Failed to insert site_history chunk:', shErr);
           }
         }
@@ -411,10 +445,10 @@ export async function GET(request: Request) {
 
       // Prune site_history older than 35 days (preserving the 30-day /trending window)
       const pruneDate = new Date(now.getTime() - 35 * 24 * 60 * 60 * 1000);
-      await supabase
-        .from('site_history')
-        .delete()
-        .lt('recorded_at', pruneDate.toISOString());
+      await db.execute({
+        sql: 'DELETE FROM site_history WHERE recorded_at < ?',
+        args: [pruneDate.toISOString()],
+      });
     } catch { /* non-critical */ }
 
     const dayOfWeek = now.getUTCDay(); // 0=Sun, 1=Mon
@@ -427,11 +461,11 @@ export async function GET(request: Request) {
         const weekNum = Math.ceil((((d.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
         const weekSlug = `${d.getUTCFullYear()}-w${String(weekNum).padStart(2, '0')}`;
 
-        const { data: existingSnapshot } = await supabase
-          .from('weekly_snapshots')
-          .select('week_slug')
-          .eq('week_slug', weekSlug)
-          .single();
+        const existingSnapRs = await db.execute({
+          sql: 'SELECT week_slug FROM weekly_snapshots WHERE week_slug = ? LIMIT 1',
+          args: [weekSlug],
+        });
+        const existingSnapshot = rowToObject<{ week_slug: string }>(existingSnapRs);
 
         if (!existingSnapshot) {
           const sitesSnapshot = sites.map((site) => ({
@@ -511,15 +545,17 @@ export async function GET(request: Request) {
           let historyRows: { site_id: string; rate: number; recorded_at: string }[] = [];
 
           try {
-            const { data: histData } = await supabase
-              .from('site_history')
-              .select('site_id, rate, recorded_at')
-              .gte('recorded_at', sevenDaysAgo)
-              .lte('recorded_at', now.toISOString())
-              .order('recorded_at', { ascending: true });
+            const histRs = await db.execute({
+              sql: `SELECT site_id, rate, recorded_at
+                    FROM site_history
+                    WHERE recorded_at >= ? AND recorded_at <= ?
+                    ORDER BY recorded_at ASC`,
+              args: [sevenDaysAgo, now.toISOString()],
+            });
+            const histData = rowsToObjects<{ site_id: string; rate: number; recorded_at: string }>(histRs);
 
-            if (histData && histData.length > 0) {
-              historyRows = histData as { site_id: string; rate: number; recorded_at: string }[];
+            if (histData.length > 0) {
+              historyRows = histData;
               const timestampGroups = new Map<string, number>();
               for (const row of historyRows) {
                 const currentSum = timestampGroups.get(row.recorded_at) || 0;
@@ -562,16 +598,25 @@ export async function GET(request: Request) {
             total_rate?: number;
           } | null = null;
           try {
-            const { data: prevData } = await supabase
-              .from('weekly_snapshots')
-              .select('sites_data, category_totals, total_rate')
-              .eq('week_slug', prevWeekSlug)
-              .single();
-            prevSnapshot = prevData as {
-              sites_data?: SiteSnapshot[];
-              category_totals?: Record<string, CategoryTotal>;
+            const prevRs = await db.execute({
+              sql: `SELECT sites_data, category_totals, total_rate
+                    FROM weekly_snapshots
+                    WHERE week_slug = ?
+                    LIMIT 1`,
+              args: [prevWeekSlug],
+            });
+            const prevRow = rowToObject<{
+              sites_data: unknown;
+              category_totals: unknown;
               total_rate?: number;
-            } | null;
+            }>(prevRs);
+            if (prevRow) {
+              prevSnapshot = {
+                sites_data: parseJsonField<SiteSnapshot[]>(prevRow.sites_data, []),
+                category_totals: parseJsonField<Record<string, CategoryTotal>>(prevRow.category_totals, {}),
+                total_rate: prevRow.total_rate,
+              };
+            }
           } catch { /* no previous snapshot */ }
 
           let aiStories = null;
@@ -593,23 +638,26 @@ export async function GET(request: Request) {
             console.warn('Unified Cron: AI story generation failed:', aiErr);
           }
 
-          const { error: snapError } = await supabase
-            .from('weekly_snapshots')
-            .insert({
-              week_slug: weekSlug,
-              snapshot_date: mondayDate.toISOString(),
-              sites_data: sitesSnapshot,
-              category_totals: categoryTotals,
-              total_rate: totalRate,
-              outage_count: outageCount,
-              ai_stories: aiStories,
-              intraweek_metrics: intraweekMetrics,
+          try {
+            await db.execute({
+              sql: `INSERT INTO weekly_snapshots (
+                      week_slug, snapshot_date, sites_data, category_totals,
+                      total_rate, outage_count, ai_stories, intraweek_metrics
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+              args: [
+                weekSlug,
+                mondayDate.toISOString(),
+                JSON.stringify(sitesSnapshot),
+                JSON.stringify(categoryTotals),
+                totalRate,
+                outageCount,
+                aiStories ? JSON.stringify(aiStories) : null,
+                JSON.stringify(intraweekMetrics),
+              ],
             });
-
-          if (snapError) {
-            console.error('Unified Cron: Failed to create weekly snapshot:', snapError);
-          } else {
             console.log(`Unified Cron: Created weekly snapshot for ${weekSlug} (${sitesSnapshot.length} sites, ${totalRate} total rate, intraweek metrics pre-computed${aiStories ? ', AI stories included' : ''}).`);
+          } catch (snapError) {
+            console.error('Unified Cron: Failed to create weekly snapshot:', snapError);
           }
         }
       } catch (snapErr) {
@@ -621,35 +669,28 @@ export async function GET(request: Request) {
     const cutoffDate = new Date();
     cutoffDate.setDate(cutoffDate.getDate() - 7);
 
-    const { error: deleteError, count: deletedCount } = await supabase
-      .from('traffic_history')
-      .delete({ count: 'exact' })
-      .lt('timestamp', cutoffDate.toISOString());
-
-    if (deleteError) {
+    let deletedCount = 0;
+    try {
+      const delRs = await db.execute({
+        sql: 'DELETE FROM traffic_history WHERE timestamp < ?',
+        args: [cutoffDate.toISOString()],
+      });
+      deletedCount = Number(delRs.rowsAffected ?? 0);
+    } catch (deleteError) {
       console.error('Unified Cron: Failed to clean up database history:', deleteError);
     }
 
     // ── 8. Write sync_log (used by /api/health) ───────────────────────────────
     try {
-      await supabase.from('sync_log').insert({
-        completed_at:  new Date().toISOString(),
-        sites_count:   sites.length,
-        status:        'success',
-        error_message: null,
+      await db.execute({
+        sql: `INSERT INTO sync_log (completed_at, sites_count, status, error_message)
+              VALUES (?, ?, 'success', NULL)`,
+        args: [new Date().toISOString(), sites.length],
       });
-      // Prune: keep only the last 48 entries (~12 days at 6h cadence)
-      const { data: logRows } = await supabase
-        .from('sync_log')
-        .select('id')
-        .order('completed_at', { ascending: false })
-        .range(48, 9999);
-      if (logRows && logRows.length > 0) {
-        await supabase
-          .from('sync_log')
-          .delete()
-          .in('id', (logRows as { id: string | number }[]).map((r) => r.id));
-      }
+      await db.execute(
+        `DELETE FROM sync_log
+         WHERE id NOT IN (SELECT id FROM sync_log ORDER BY completed_at DESC LIMIT 48)`
+      );
     } catch (logErr) {
       console.error('Unified Cron: Failed to write sync_log:', logErr);
     }
@@ -680,12 +721,11 @@ export async function GET(request: Request) {
     console.error('Unified Cron Ingestion Exception:', error);
     const errorMessage = error instanceof Error ? error.message : String(error);
     try {
-      if (isSupabaseConfigured) {
-        await supabase.from('sync_log').insert({
-          completed_at:  new Date().toISOString(),
-          sites_count:   null,
-          status:        'error',
-          error_message: errorMessage.slice(0, 500),
+      if (isTursoConfigured() && db) {
+        await db.execute({
+          sql: `INSERT INTO sync_log (completed_at, sites_count, status, error_message)
+                VALUES (?, NULL, 'error', ?)`,
+          args: [new Date().toISOString(), errorMessage.slice(0, 500)],
         });
       }
     } catch { /* swallow - we're already in the error path */ }

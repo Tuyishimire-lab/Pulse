@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { supabase, isSupabaseConfigured } from '../../../lib/supabase';
+import { getTurso, isTursoConfigured, rowsToObjects } from '../../../lib/turso';
 import { SITES } from '../../data/sites';
 import { checkRateLimit } from '../../../lib/rateLimit';
 
@@ -96,12 +96,16 @@ export async function GET(req: Request) {
     const ranksObj: Record<string, number> = {};
     
     let currentSites: SyncSiteItem[] = SITES;
-    if (isSupabaseConfigured) {
-      const { data: dbSites, error } = await supabase
-        .from('sites')
-        .select('id, url, rank, baseline_raw');
-      if (!error && dbSites) {
-        currentSites = dbSites as SyncSiteItem[];
+    const db = getTurso();
+    if (db) {
+      try {
+        const rs = await db.execute('SELECT id, url, rank, baseline_raw FROM sites');
+        const dbSites = rowsToObjects<SyncSiteItem>(rs);
+        if (dbSites.length > 0) {
+          currentSites = dbSites;
+        }
+      } catch {
+        // Fallback to static SITES
       }
     }
 
@@ -129,21 +133,19 @@ export async function GET(req: Request) {
       }
     });
 
-    // Write updates to Supabase ONLY if we are in GLOBAL mode and there are updates
-    if (!hasLocation && isSupabaseConfigured && updates.length > 0) {
-      const dbUpdates = updates.map((upd) => {
-        const payload: Record<string, unknown> = { rank: upd.rank };
-        if (upd.baseline_raw !== undefined) payload.baseline_raw = upd.baseline_raw;
-        return supabase
-          .from('sites')
-          .update(payload)
-          .eq('id', upd.id);
-      });
+    // Write updates to Turso ONLY if we are in GLOBAL mode and there are updates
+    if (!hasLocation && isTursoConfigured() && db && updates.length > 0) {
+      const nowIso = new Date().toISOString();
+      const stmts = updates.map((upd) => ({
+        sql: `UPDATE sites
+              SET rank = ?, baseline_raw = COALESCE(?, baseline_raw), updated_at = ?
+              WHERE id = ?`,
+        args: [upd.rank, upd.baseline_raw ?? null, nowIso, upd.id],
+      }));
 
-      // Perform updates in chunks to avoid rate limits
-      const chunkSize = 10;
-      for (let i = 0; i < dbUpdates.length; i += chunkSize) {
-        await Promise.all(dbUpdates.slice(i, i + chunkSize));
+      const chunkSize = 50;
+      for (let i = 0; i < stmts.length; i += chunkSize) {
+        await db.batch(stmts.slice(i, i + chunkSize), 'write');
       }
     }
 

@@ -18,15 +18,17 @@ v3 changes vs v2.1:
   - site_history rows now include rank and share one recorded_at per run
 """
 
+import json
 import math
 import sys
+import uuid
 from datetime import date, datetime, timezone
 from pathlib import Path
 
 root_dir = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(root_dir))
 
-from scripts.pulse_engine.config import SUPABASE_KEY, SUPABASE_URL
+from scripts.pulse_engine.config import TURSO_AUTH_TOKEN, TURSO_DATABASE_URL
 from scripts.pulse_engine.live_rank import compute_live, rank_by_value, resolve_tranco_domains
 from scripts.pulse_engine.signals import fetch_cloudflare_outage_count, fetch_tranco_list
 from scripts.pulse_engine.static_baselines import (
@@ -37,8 +39,8 @@ from scripts.pulse_engine.static_baselines import (
     get_rank_map,
     get_rate,
 )
+from scripts.pulse_engine.turso_client import TursoClient
 from scripts.pulse_engine.validation import print_validation_report, run_validation
-from supabase import Client, create_client
 
 TRANCO_TOP_N = 100_000
 
@@ -50,16 +52,15 @@ def run_pulse_engine(run_validation_report: bool = True):
     print("live rank        <- anchor x Tranco movement since anchor (max ±15%)")
     print("=" * 60)
 
-    if not SUPABASE_URL or not SUPABASE_KEY:
-        print("[Engine Error] Supabase credentials missing. Check .env.local")
+    if not TURSO_DATABASE_URL or not TURSO_AUTH_TOKEN:
+        print("[Engine Error] Turso credentials missing. Check .env.local")
         return
 
-    supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
+    db = TursoClient(TURSO_DATABASE_URL, TURSO_AUTH_TOKEN)
 
     # ── 1. Current DB rows (urls for domain matching, previous rank for logging) ──
-    print("[1/4] Fetching current DB rows from Supabase...")
-    res = supabase.table("sites").select("id, url, rank, rate").execute()
-    db_sites = res.data or []
+    print("[1/4] Fetching current DB rows from Turso...")
+    db_sites = db.execute("SELECT id, url, rank, rate FROM sites")
     db_lookup: dict[str, dict] = {s["id"]: s for s in db_sites}
     print(f"  Found {len(db_sites)} rows in DB.")
 
@@ -88,7 +89,7 @@ def run_pulse_engine(run_validation_report: bool = True):
     print(f"  {moved} sites ranked differently from the curated order.")
 
     # ── 3. Write sites + one site_history snapshot ─────────────────────────────
-    print("[3/4] Syncing all sites to Supabase...")
+    print("[3/4] Syncing all sites to Turso...")
     now_iso = datetime.now(timezone.utc).isoformat()
     google_live = live_values.get("google", STATIC_BASELINES.get("google", 85_000_000_000))
     google_rate = max(get_rate(google_live), 10)
@@ -96,7 +97,8 @@ def run_pulse_engine(run_validation_report: bool = True):
     max_log = math.log10(google_rate)
     updates_count = 0
     updated_sites = []
-    history_rows = []
+    site_statements: list[tuple[str, list]] = []
+    history_statements: list[tuple[str, list]] = []
 
     for site_id in sorted(STATIC_BASELINES, key=lambda s: rank_map[s]):
         info = live[site_id]
@@ -107,49 +109,67 @@ def run_pulse_engine(run_validation_report: bool = True):
         db_row = db_lookup.get(site_id, {})
         cur_log = math.log10(max(rate, 3))
         log_progress = max(8.0, min(100.0, round(((cur_log - min_log) / (max_log - min_log)) * 100.0, 1)))
+        volatility = round((info["factor"] - 1.0) * 100.0, 2)
 
-        update_payload = {
-            "rank": rank,
-            "baseline": baseline_str,
-            "baseline_raw": monthly,
-            "rate": rate,
-            "progress": log_progress,
-            # % deviation of the live estimate from the curated anchor
-            "volatility": round((info["factor"] - 1.0) * 100.0, 2),
-            "updated_at": now_iso,
-        }
+        if not db_row:
+            meta = SITE_META.get(site_id, {})
+            site_statements.append((
+                """INSERT INTO sites (id, name, url, category, color, glow, logo, rank, baseline, baseline_raw, rate, progress, volatility, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(id) DO UPDATE SET
+                     rank = excluded.rank,
+                     baseline = excluded.baseline,
+                     baseline_raw = excluded.baseline_raw,
+                     rate = excluded.rate,
+                     progress = excluded.progress,
+                     volatility = excluded.volatility,
+                     updated_at = excluded.updated_at""",
+                [
+                    site_id,
+                    meta.get("name", site_id.capitalize()),
+                    f"https://{site_id}.com",
+                    meta.get("category", "dev"),
+                    meta.get("color", "#82c8e5"),
+                    "rgba(130,200,229,0.15)",
+                    meta.get("logo", site_id[:2].upper()),
+                    rank,
+                    baseline_str,
+                    monthly,
+                    rate,
+                    log_progress,
+                    volatility,
+                    now_iso,
+                ],
+            ))
+            print(f"  [Warning] {site_id} was missing from DB; inserting with placeholder url - fix it in Turso.")
+        else:
+            site_statements.append((
+                """UPDATE sites
+                   SET rank = ?, baseline = ?, baseline_raw = ?, rate = ?, progress = ?, volatility = ?, updated_at = ?
+                   WHERE id = ?""",
+                [rank, baseline_str, monthly, rate, log_progress, volatility, now_iso, site_id],
+            ))
 
-        try:
-            if not db_row:
-                meta = SITE_META.get(site_id, {})
-                supabase.table("sites").upsert({
-                    "id": site_id,
-                    "name": meta.get("name", site_id.capitalize()),
-                    "url": f"https://{site_id}.com",
-                    "category": meta.get("category", "dev"),
-                    "color": meta.get("color", "#82c8e5"),
-                    "glow": "rgba(130,200,229,0.15)",
-                    **update_payload,
-                }).execute()
-                print(f"  [Warning] {site_id} was missing from DB; inserted with placeholder url - fix it in Supabase.")
-            else:
-                supabase.table("sites").update(update_payload).eq("id", site_id).execute()
-
-            updates_count += 1
-            prev = db_row.get("rank")
-            move = f"{prev:>3}->{rank:<3}" if isinstance(prev, int) else f"new->{rank:<3}"
-            tr = f"T {info['tranco_anchor']}->{info['tranco_now']}" if info["reason"] == "tranco" else info["reason"]
-            print(f"  {site_id:18s} | {move} | {baseline_str:11s} | x{info['factor']:.3f} | {tr}")
-            updated_sites.append({"id": site_id, "rank": rank, "rate": rate, "baseline": baseline_str})
-            history_rows.append({"site_id": site_id, "rank": rank, "rate": rate,
-                                 "volatility": update_payload["volatility"], "recorded_at": now_iso})
-        except Exception as e:
-            print(f"  X Failed to update {site_id}: {e}")
+        updates_count += 1
+        prev = db_row.get("rank")
+        move = f"{prev:>3}->{rank:<3}" if isinstance(prev, int) else f"new->{rank:<3}"
+        tr = f"T {info['tranco_anchor']}->{info['tranco_now']}" if info["reason"] == "tranco" else info["reason"]
+        print(f"  {site_id:18s} | {move} | {baseline_str:11s} | x{info['factor']:.3f} | {tr}")
+        updated_sites.append({"id": site_id, "rank": rank, "rate": rate, "baseline": baseline_str})
+        history_statements.append((
+            """INSERT INTO site_history (id, site_id, recorded_at, rank, rate, volatility)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            [str(uuid.uuid4()), site_id, now_iso, rank, rate, volatility],
+        ))
 
     try:
-        for i in range(0, len(history_rows), 200):
-            supabase.table("site_history").insert(history_rows[i:i + 200]).execute()
-        print(f"  site_history: wrote {len(history_rows)} rows at {now_iso}")
+        db.batch(site_statements, chunk_size=100)
+    except Exception as e:
+        print(f"  X Failed to batch update sites: {e}")
+
+    try:
+        db.batch(history_statements, chunk_size=100)
+        print(f"  site_history: wrote {len(history_statements)} rows at {now_iso}")
     except Exception as e:
         print(f"  [Warning] site_history insert failed: {e}")
 
@@ -157,7 +177,7 @@ def run_pulse_engine(run_validation_report: bool = True):
     print(f"SUCCESS: Engine v3 updated {updates_count}/{len(STATIC_BASELINES)} sites.")
 
     # ── 4. Weekly snapshot ─────────────────────────────────────────────────────
-    print("[4/4] Writing weekly snapshot to Supabase...")
+    print("[4/4] Writing weekly snapshot to Turso...")
     try:
         now_utc = datetime.now(timezone.utc)
         iso_week = now_utc.isocalendar()
@@ -188,14 +208,24 @@ def run_pulse_engine(run_validation_report: bool = True):
             category_totals[cat]["totalRate"] += upd["rate"]
 
         sites_data.sort(key=lambda s: s["rank"])
-        supabase.table("weekly_snapshots").upsert({
-            "week_slug": week_slug,
-            "snapshot_date": now_utc.isoformat(),
-            "sites_data": sites_data,
-            "category_totals": category_totals,
-            "total_rate": total_rate,
-            "outage_count": fetch_cloudflare_outage_count(),
-        }, on_conflict="week_slug").execute()
+        db.execute(
+            """INSERT INTO weekly_snapshots (week_slug, snapshot_date, sites_data, category_totals, total_rate, outage_count)
+               VALUES (?, ?, ?, ?, ?, ?)
+               ON CONFLICT(week_slug) DO UPDATE SET
+                 snapshot_date = excluded.snapshot_date,
+                 sites_data = excluded.sites_data,
+                 category_totals = excluded.category_totals,
+                 total_rate = excluded.total_rate,
+                 outage_count = excluded.outage_count""",
+            [
+                week_slug,
+                now_utc.isoformat(),
+                json.dumps(sites_data),
+                json.dumps(category_totals),
+                total_rate,
+                fetch_cloudflare_outage_count(),
+            ],
+        )
         print(f"  Snapshot written: {week_slug} ({len(sites_data)} sites, total_rate={total_rate}/s)")
     except Exception as e:
         print(f"  [Warning] Could not write weekly snapshot: {e}")
@@ -207,12 +237,11 @@ def run_pulse_engine(run_validation_report: bool = True):
             print(f"  [Warning] Ground-truth validation error: {e}")
 
     try:
-        supabase.table("sync_log").insert({
-            "completed_at": datetime.now(timezone.utc).isoformat(),
-            "sites_count": updates_count,
-            "status": "success",
-            "error_message": None,
-        }).execute()
+        db.execute(
+            """INSERT INTO sync_log (completed_at, sites_count, status, error_message)
+               VALUES (?, ?, 'success', NULL)""",
+            [datetime.now(timezone.utc).isoformat(), updates_count],
+        )
     except Exception as e:
         print(f"  [Warning] Could not write sync_log: {e}")
 

@@ -8,7 +8,6 @@ import type { SiteCountryRank } from '../../../lib/getCountrySites';
 import { generateSiteFaq, type SiteFaqItem } from '../../../lib/siteFaq';
 import type { StatusIndicatorData } from '../../../lib/statusResolver';
 import { getSiteDetails } from '../../data/details';
-import { supabase, isSupabaseConfigured } from '../../../lib/supabase';
 import { COMPARE_PAIRS, getCompareSlug } from '../../compare/data/pairs';
 import NavHeader from '../../components/NavHeader';
 import SocialShareBar from '../../components/SocialShareBar';
@@ -130,43 +129,23 @@ export default function SitePageClient({
 
 
   useEffect(() => {
-    if (!site || !isSupabaseConfigured) return;
+    if (!site) return;
 
-    if (timeRange === '24h') {
-      supabase
-        .from('traffic_history')
-        .select('visits_percentage, timestamp')
-        .eq('site_id', site.id)
-        .order('timestamp', { ascending: false })
-        .limit(24)
-        .then((res: { data: { visits_percentage: number | string; timestamp: string }[] | null }) => {
-          const data = res.data;
-          if (data && data.length > 0) {
-            const sorted = data.map((item) => ({
-              visits_percentage: Number(item.visits_percentage),
-              timestamp: item.timestamp
-            })).reverse();
-            setDbHistory(sorted);
-          }
-        });
-    } else {
-      supabase
-        .from('traffic_daily_aggregation')
-        .select('avg_visits_percentage, date')
-        .eq('site_id', site.id)
-        .order('date', { ascending: false })
-        .limit(7)
-        .then((res: { data: { avg_visits_percentage: number | string; date: string }[] | null }) => {
-          const data = res.data;
-          if (data && data.length > 0) {
-            const sorted = data.map((item) => ({
-              visits_percentage: Number(item.avg_visits_percentage),
-              timestamp: new Date(item.date).toISOString()
-            })).reverse();
-            setDbHistory(sorted);
-          }
-        });
-    }
+    const controller = new AbortController();
+    fetch(`/api/sites/${encodeURIComponent(site.id)}/history?range=${timeRange}`, {
+      signal: controller.signal,
+    })
+      .then((res) => (res.ok ? res.json() : { history: [] }))
+      .then((payload: { history?: { visits_percentage: number; timestamp: string }[] }) => {
+        if (Array.isArray(payload.history) && payload.history.length > 0) {
+          setDbHistory(payload.history);
+        }
+      })
+      .catch(() => {
+        // Ignore abort / transient fetch errors
+      });
+
+    return () => controller.abort();
   }, [site, timeRange]);
 
   const displayedKeywords = useMemo(() => {

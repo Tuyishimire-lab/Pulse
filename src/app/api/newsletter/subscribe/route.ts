@@ -1,17 +1,6 @@
+import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
-
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-const supabaseKey =
-  process.env.SUPABASE_SERVICE_ROLE_KEY ||
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-  '';
-
-function getSupabase() {
-  if (!supabaseUrl || !supabaseKey) return null;
-  return createClient(supabaseUrl, supabaseKey);
-}
+import { getTurso, rowToObject } from '../../../../lib/turso';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -28,28 +17,21 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const supabase = getSupabase();
-    if (!supabase) {
+    const db = getTurso();
+    if (!db) {
       return NextResponse.json(
         { success: false, message: 'Database configuration missing.' },
         { status: 500 }
       );
     }
 
-    // Check if subscriber already exists
-    const { data: existing, error: findError } = await supabase
-      .from('newsletter_subscribers')
-      .select('id, email, status')
-      .eq('email', email)
-      .maybeSingle();
+    const findRs = await db.execute({
+      sql: 'SELECT id, email, status FROM newsletter_subscribers WHERE email = ? LIMIT 1',
+      args: [email],
+    });
+    const existing = rowToObject<{ id: string; email: string; status: string }>(findRs);
 
-    if (findError) {
-      console.error('Error finding subscriber:', findError);
-      return NextResponse.json(
-        { success: false, message: 'Unable to process subscription right now.' },
-        { status: 500 }
-      );
-    }
+    const nowIso = new Date().toISOString();
 
     if (existing) {
       if (existing.status === 'active') {
@@ -60,23 +42,12 @@ export async function POST(req: NextRequest) {
         });
       }
 
-      // Reactivate unsubscribed user
-      const { error: updateError } = await supabase
-        .from('newsletter_subscribers')
-        .update({
-          status: 'active',
-          subscribed_at: new Date().toISOString(),
-          source,
-        })
-        .eq('id', existing.id);
-
-      if (updateError) {
-        console.error('Error reactivating subscriber:', updateError);
-        return NextResponse.json(
-          { success: false, message: 'Failed to reactivate subscription.' },
-          { status: 500 }
-        );
-      }
+      await db.execute({
+        sql: `UPDATE newsletter_subscribers
+              SET status = 'active', subscribed_at = ?, source = ?
+              WHERE id = ?`,
+        args: [nowIso, source, existing.id],
+      });
 
       return NextResponse.json({
         success: true,
@@ -84,23 +55,11 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Insert brand new subscriber
-    const { error: insertError } = await supabase
-      .from('newsletter_subscribers')
-      .insert({
-        email,
-        status: 'active',
-        source,
-        subscribed_at: new Date().toISOString(),
-      });
-
-    if (insertError) {
-      console.error('Error inserting subscriber:', insertError);
-      return NextResponse.json(
-        { success: false, message: 'Failed to save subscription.' },
-        { status: 500 }
-      );
-    }
+    await db.execute({
+      sql: `INSERT INTO newsletter_subscribers (id, email, status, source, subscribed_at, created_at)
+            VALUES (?, ?, 'active', ?, ?, ?)`,
+      args: [crypto.randomUUID(), email, source, nowIso, nowIso],
+    });
 
     return NextResponse.json({
       success: true,
@@ -127,25 +86,18 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
-    const supabase = getSupabase();
-    if (!supabase) {
+    const db = getTurso();
+    if (!db) {
       return NextResponse.json(
         { success: false, message: 'Database configuration missing.' },
         { status: 500 }
       );
     }
 
-    const { error } = await supabase
-      .from('newsletter_subscribers')
-      .update({ status: 'unsubscribed' })
-      .eq('email', email);
-
-    if (error) {
-      return NextResponse.json(
-        { success: false, message: 'Failed to unsubscribe.' },
-        { status: 500 }
-      );
-    }
+    await db.execute({
+      sql: `UPDATE newsletter_subscribers SET status = 'unsubscribed' WHERE email = ?`,
+      args: [email],
+    });
 
     return NextResponse.json({
       success: true,

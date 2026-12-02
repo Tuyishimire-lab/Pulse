@@ -23,8 +23,8 @@ import httpx
 root_dir = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(root_dir))
 
-from scripts.pulse_engine.config import SUPABASE_KEY, SUPABASE_URL
-from supabase import Client, create_client
+from scripts.pulse_engine.config import TURSO_AUTH_TOKEN, TURSO_DATABASE_URL
+from scripts.pulse_engine.turso_client import TursoClient
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -615,17 +615,17 @@ def run_enrichment():
     print(f"  Site Enrichment Pipeline v1.1 -- {datetime.now(timezone.utc).isoformat()}")
     print("=" * 70)
 
-    if not SUPABASE_URL or not SUPABASE_KEY:
-        print("[ERROR] Missing Supabase credentials. Aborting.")
+    if not TURSO_DATABASE_URL or not TURSO_AUTH_TOKEN:
+        print("[ERROR] Missing Turso credentials. Aborting.")
         return
 
-    sb: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
+    db = TursoClient(TURSO_DATABASE_URL, TURSO_AUTH_TOKEN)
 
-    # Fetch ALL site IDs from Supabase (not just STATIC_BASELINES)
-    sites_res = sb.table("sites").select("id").execute()
-    site_ids = [row["id"] for row in (sites_res.data or [])]
+    # Fetch ALL site IDs from Turso (not just STATIC_BASELINES)
+    sites_rows = db.execute("SELECT id FROM sites")
+    site_ids = [row["id"] for row in sites_rows]
     if not site_ids:
-        print("[WARN] No sites found in Supabase. Aborting.")
+        print("[WARN] No sites found in Turso. Aborting.")
         return
     print(f"\n  Processing {len(site_ids)} sites...\n")
 
@@ -709,64 +709,106 @@ def run_enrichment():
 
         print(f"  Security: {len(security_results)}/{len(site_ids)} sites have data\n")
 
-    # -- Write to Supabase --
+    # -- Write to Turso --
     now = datetime.now(timezone.utc).isoformat()
 
     # CrUX upserts
     if crux_results:
-        print("Writing CrUX data to Supabase...")
+        print("Writing CrUX data to Turso...")
+        stmts = []
         for sid, data in crux_results.items():
-            row = {
-                "site_id": sid,
-                "lcp_p75": data.get("lcp_p75"),
-                "inp_p75": data.get("inp_p75"),
-                "cls_p75": data.get("cls_p75"),
-                "lcp_rating": data.get("lcp_rating"),
-                "inp_rating": data.get("inp_rating"),
-                "cls_rating": data.get("cls_rating"),
-                "form_factors": json.dumps(data.get("form_factors", {})),
-                "cwv_grade": data.get("cwv_grade"),
-                "fetched_at": now,
-            }
-            try:
-                sb.table("site_webvitals").upsert(row, on_conflict="site_id").execute()
-            except Exception as e:
-                print(f"  [FAIL] CrUX write failed for {sid}: {e}")
+            stmts.append((
+                """INSERT INTO site_webvitals (
+                     site_id, lcp_p75, inp_p75, cls_p75, lcp_rating, inp_rating,
+                     cls_rating, form_factors, cwv_grade, fetched_at
+                   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(site_id) DO UPDATE SET
+                     lcp_p75 = excluded.lcp_p75,
+                     inp_p75 = excluded.inp_p75,
+                     cls_p75 = excluded.cls_p75,
+                     lcp_rating = excluded.lcp_rating,
+                     inp_rating = excluded.inp_rating,
+                     cls_rating = excluded.cls_rating,
+                     form_factors = excluded.form_factors,
+                     cwv_grade = excluded.cwv_grade,
+                     fetched_at = excluded.fetched_at""",
+                [
+                    sid,
+                    data.get("lcp_p75"),
+                    data.get("inp_p75"),
+                    data.get("cls_p75"),
+                    data.get("lcp_rating"),
+                    data.get("inp_rating"),
+                    data.get("cls_rating"),
+                    json.dumps(data.get("form_factors", {})),
+                    data.get("cwv_grade"),
+                    now,
+                ],
+            ))
+        try:
+            db.batch(stmts, chunk_size=100)
+        except Exception as e:
+            print(f"  [FAIL] CrUX batch write failed: {e}")
 
     # Wiki upserts
     if wiki_results:
-        print("Writing Wikipedia data to Supabase...")
+        print("Writing Wikipedia data to Turso...")
+        stmts = []
         for sid, data in wiki_results.items():
-            row = {
-                "site_id": sid,
-                "article_title": data["article_title"],
-                "daily_views": json.dumps(data["daily_views"]),
-                "monthly_avg": data["monthly_avg"],
-                "trend_pct": data["trend_pct"],
-                "fetched_at": now,
-            }
-            try:
-                sb.table("site_wiki_views").upsert(row, on_conflict="site_id").execute()
-            except Exception as e:
-                print(f"  [FAIL] Wiki write failed for {sid}: {e}")
+            stmts.append((
+                """INSERT INTO site_wiki_views (
+                     site_id, article_title, daily_views, monthly_avg, trend_pct, fetched_at
+                   ) VALUES (?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(site_id) DO UPDATE SET
+                     article_title = excluded.article_title,
+                     daily_views = excluded.daily_views,
+                     monthly_avg = excluded.monthly_avg,
+                     trend_pct = excluded.trend_pct,
+                     fetched_at = excluded.fetched_at""",
+                [
+                    sid,
+                    data["article_title"],
+                    json.dumps(data["daily_views"]),
+                    data["monthly_avg"],
+                    data["trend_pct"],
+                    now,
+                ],
+            ))
+        try:
+            db.batch(stmts, chunk_size=100)
+        except Exception as e:
+            print(f"  [FAIL] Wiki batch write failed: {e}")
 
     # Security upserts
     if security_results:
-        print("Writing Security data to Supabase...")
+        print("Writing Security data to Turso...")
+        stmts = []
         for sid, data in security_results.items():
-            row = {
-                "site_id": sid,
-                "ssl_grade": data.get("ssl_grade"),
-                "ssl_protocol": data.get("ssl_protocol"),
-                "obs_grade": data.get("obs_grade"),
-                "obs_score": data.get("obs_score"),
-                "security_grade": data.get("security_grade"),
-                "fetched_at": now,
-            }
-            try:
-                sb.table("site_security").upsert(row, on_conflict="site_id").execute()
-            except Exception as e:
-                print(f"  [FAIL] Security write failed for {sid}: {e}")
+            stmts.append((
+                """INSERT INTO site_security (
+                     site_id, ssl_grade, ssl_protocol, obs_grade, obs_score, security_grade, fetched_at
+                   ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(site_id) DO UPDATE SET
+                     ssl_grade = excluded.ssl_grade,
+                     ssl_protocol = excluded.ssl_protocol,
+                     obs_grade = excluded.obs_grade,
+                     obs_score = excluded.obs_score,
+                     security_grade = excluded.security_grade,
+                     fetched_at = excluded.fetched_at""",
+                [
+                    sid,
+                    data.get("ssl_grade"),
+                    data.get("ssl_protocol"),
+                    data.get("obs_grade"),
+                    data.get("obs_score"),
+                    data.get("security_grade"),
+                    now,
+                ],
+            ))
+        try:
+            db.batch(stmts, chunk_size=100)
+        except Exception as e:
+            print(f"  [FAIL] Security batch write failed: {e}")
 
     # -- Summary --
     print("\n" + "=" * 70)

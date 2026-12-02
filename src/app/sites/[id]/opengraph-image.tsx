@@ -1,5 +1,5 @@
 import { ImageResponse } from 'next/og';
-import { createClient } from '@supabase/supabase-js';
+import { executeWithTimeout, isTursoConfigured, rowToObject } from '../../../lib/turso';
 import { SITES } from '../../data/sites';
 
 
@@ -20,34 +20,28 @@ export default async function Image({ params }: Props) {
   // Static entry used purely as a shape-compatible fallback
   const staticSite = SITES.find((s) => s.id === id);
 
-  // Attempt to fetch fresh data from Supabase (same pattern as page.tsx)
+  // Attempt to fetch fresh data from Turso (same pattern as page.tsx)
   let liveSite: { name: string; url: string; rank: number; baseline: string; category: string; color: string; logo: string } | null = null;
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-  const supabaseKey =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-    '';
-
-  if (supabaseUrl && supabaseKey) {
+  if (isTursoConfigured()) {
     try {
-      const supabase = createClient(supabaseUrl, supabaseKey);
-      const { data, error } = await supabase
-        .from('sites')
-        .select('name, url, rank, baseline, category, color, logo')
-        .eq('id', id)
-        .single();
-
-      if (!error && data) {
-        liveSite = data as { name: string; url: string; rank: number; baseline: string; category: string; color: string; logo: string };
+      const rs = await executeWithTimeout(
+        'SELECT name, url, rank, baseline, category, color, logo FROM sites WHERE id = ? LIMIT 1',
+        [id],
+        2500
+      );
+      const data = rs
+        ? rowToObject<{ name: string; url: string; rank: number; baseline: string; category: string; color: string; logo: string }>(rs)
+        : null;
+      if (data) {
+        liveSite = data;
       }
     } catch {
       // Non-critical - fall through to static fallback below
     }
   }
 
-  // Merge: live Supabase data wins, static file is the fallback
+  // Merge: live Turso data wins, static file is the fallback
   const site = liveSite ?? staticSite ?? null;
 
   const siteName = site ? site.name : 'Domain Not Found';

@@ -12,10 +12,10 @@ env_path = root_dir / '.env.local'
 if env_path.exists():
     load_dotenv(dotenv_path=env_path)
 
-from supabase import Client, create_client
+from scripts.pulse_engine.turso_client import TursoClient
 
-SUPABASE_URL = os.getenv("NEXT_PUBLIC_SUPABASE_URL", "")
-SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY") or os.getenv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "")
+TURSO_DATABASE_URL = os.getenv("TURSO_DATABASE_URL", "")
+TURSO_AUTH_TOKEN = os.getenv("TURSO_AUTH_TOKEN", "")
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 
 # Twitter / X API Keys (from developer.x.com)
@@ -29,18 +29,19 @@ def generate_weekly_tweet():
     print("Pulse Weekly X/Twitter Digest Bot")
     print("=" * 60)
 
-    if not SUPABASE_URL or not SUPABASE_KEY:
-        print("[Bot Error] Supabase credentials missing in .env.local")
+    if not TURSO_DATABASE_URL or not TURSO_AUTH_TOKEN:
+        print("[Bot Error] Turso credentials missing in .env.local")
         return
 
-    supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
+    db = TursoClient(TURSO_DATABASE_URL, TURSO_AUTH_TOKEN)
 
     # 1. Fetch top sites ordered by rank
-    res = supabase.table("sites").select("id, name, rank, rate, baseline, category").order("rank", desc=False).limit(10).execute()
-    top_sites = res.data or []
+    top_sites = db.execute(
+        "SELECT id, name, rank, rate, baseline, category FROM sites ORDER BY rank ASC LIMIT 10"
+    )
 
     if not top_sites:
-        print("[Bot Error] No sites returned from Supabase.")
+        print("[Bot Error] No sites returned from Turso.")
         return
 
     # Sample top 3 sites for tweet

@@ -1,18 +1,23 @@
 // Unified country site resolver - 4-tier fallback strategy:
 //
 //  Tier 1  Hand-crafted pinnedSiteIds (in countries.ts) - highest confidence, skip this lib
-//  Tier 2  Supabase country_rankings cache (written daily by cron) - stale if > 25h old
+//  Tier 2  Turso country_rankings cache (written daily by cron) - stale if > 25h old
 //  Tier 3  Live Cloudflare Radar lookup - used when cron hasn't run or data is stale
 //  Tier 4  PTI Regional Profile - curated per-region 20-site lists, no Baidu/Yandex
 //  Tier 5  Smart-filtered global fallback - global top-20 minus region-irrelevant sites
 
-import { createClient } from '@supabase/supabase-js';
 import { SiteConfig } from '../app/data/sites';
 import { COUNTRIES } from '../app/top-sites/data/countries';
 import { getRegionalProfile, GLOBALLY_IRRELEVANT } from '../app/top-sites/data/regionalProfiles';
+import {
+  executeWithTimeout,
+  getTurso,
+  isTursoConfigured,
+  parseJsonField,
+  rowToObject,
+  rowsToObjects,
+} from './turso';
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || '';
 const STALE_THRESHOLD_MS = 25 * 60 * 60 * 1000; // 25 hours
 
 export const RADAR_DOMAIN_ALIASES: Record<string, string> = {
@@ -57,7 +62,7 @@ const MULTI_TLD_BRANDS: Record<string, string> = {
   indeed: 'indeed',
 };
 
-// ---------- Domain → Site matching ------------------------------------------
+// ---------- Domain -> Site matching ------------------------------------------
 export function matchRadarDomainToSiteId(domain: string, allSites: SiteConfig[]): string | undefined {
   const d = domain.toLowerCase().replace(/^www\./, '');
 
@@ -67,8 +72,6 @@ export function matchRadarDomainToSiteId(domain: string, allSites: SiteConfig[])
   }
 
   // 2. Exact host match, or a subdomain of a catalog host (cdn.example.com -> example).
-  //    The reverse (brave.com -> search.brave.com, apple.com -> music.apple.com) is NOT a match:
-  //    a parent domain's DNS volume belongs to the parent brand, not one of its sub-products.
   for (const site of allSites) {
     const siteHost = site.url
       .replace(/https?:\/\/(www\.)?/, '')
@@ -158,8 +161,8 @@ async function fetchRadarForCountry(cfCode: string, allSites: SiteConfig[]): Pro
 // ---------- Main resolver ----------------------------------------------------
 export interface CountrySitesResult {
   siteIds: string[];
-  source: 'pinned' | 'supabase-cache' | 'live-radar' | 'regional-profile' | 'smart-filter';
-  cronLastRan: string | null; // ISO timestamp or null if never
+  source: 'pinned' | 'turso-cache' | 'live-radar' | 'regional-profile' | 'smart-filter';
+  cronLastRan: string | null;
 }
 
 function withTimeout<T, F>(promise: PromiseLike<T>, ms: number, fallback: F): Promise<T | F> {
@@ -173,36 +176,35 @@ export async function resolveCountrySites(
   cfCode: string,
   allSites: SiteConfig[]
 ): Promise<CountrySitesResult> {
-  // ── Tier 2: Supabase cache (written by daily cron) ──────────────────────
+  // ── Tier 2: Turso cache (written by daily cron) ────────────────────────
   let cronLastRan: string | null = null;
 
-  if (supabaseUrl && supabaseKey) {
+  if (isTursoConfigured()) {
     try {
-      const supabase = createClient(supabaseUrl, supabaseKey);
-      const { data } = await withTimeout(
-        supabase
-          .from('country_rankings')
-          .select('site_ids, source, updated_at')
-          .eq('cf_code', cfCode.toUpperCase())
-          .single(),
-        3000,
-        { data: null, error: null } as { data: { site_ids: string[]; source: string; updated_at: string } | null; error: null }
+      const rs = await executeWithTimeout(
+        `SELECT site_ids, source, updated_at
+         FROM country_rankings
+         WHERE cf_code = ?
+         LIMIT 1`,
+        [cfCode.toUpperCase()],
+        3000
       );
 
+      const data = rs ? rowToObject<{ site_ids: unknown; source: string; updated_at: string }>(rs) : null;
       if (data) {
         cronLastRan = data.updated_at;
+        const parsedIds = parseJsonField<string[]>(data.site_ids, []);
         const age = Date.now() - new Date(data.updated_at).getTime();
-        if (age < STALE_THRESHOLD_MS && Array.isArray(data.site_ids) && data.site_ids.length >= 10) {
+        if (age < STALE_THRESHOLD_MS && Array.isArray(parsedIds) && parsedIds.length >= 10) {
           return {
-            siteIds: ensureTwentyCountrySites(data.site_ids, cfCode, allSites),
-            source: 'supabase-cache',
+            siteIds: ensureTwentyCountrySites(parsedIds, cfCode, allSites),
+            source: 'turso-cache',
             cronLastRan,
           };
         }
-        // Data is stale - record the timestamp but continue to Tier 3
       }
     } catch {
-      // Supabase unavailable - continue
+      // Turso unavailable - continue
     }
   }
 
@@ -210,17 +212,17 @@ export async function resolveCountrySites(
   const radarIds = await withTimeout(fetchRadarForCountry(cfCode, allSites), 3000, []);
   if (radarIds.length >= 10) {
     const fullIds = ensureTwentyCountrySites(radarIds, cfCode, allSites);
-    // Write result back to Supabase cache asynchronously so future renders use it
-    if (supabaseUrl && supabaseKey) {
-      try {
-        const supabase = createClient(supabaseUrl, supabaseKey);
-        supabase.from('country_rankings').upsert({
-          cf_code: cfCode.toUpperCase(),
-          site_ids: fullIds,
-          source: 'radar',
-          updated_at: new Date().toISOString(),
-        }, { onConflict: 'cf_code' }).then(() => {}, () => {});
-      } catch { /* non-critical */ }
+    const db = getTurso();
+    if (db) {
+      db.execute({
+        sql: `INSERT INTO country_rankings (cf_code, site_ids, source, updated_at)
+              VALUES (?, ?, ?, ?)
+              ON CONFLICT(cf_code) DO UPDATE SET
+                site_ids = excluded.site_ids,
+                source = excluded.source,
+                updated_at = excluded.updated_at`,
+        args: [cfCode.toUpperCase(), JSON.stringify(fullIds), 'radar', new Date().toISOString()],
+      }).catch(() => {});
     }
     return { siteIds: fullIds, source: 'live-radar', cronLastRan };
   }
@@ -243,7 +245,7 @@ export async function resolveCountrySites(
   };
 }
 
-// ---------- Reverse Country Ranking Lookup (Site → Countries) ----------------
+// ---------- Reverse Country Ranking Lookup (Site -> Countries) ----------------
 export interface SiteCountryRank {
   slug: string;
   name: string;
@@ -265,28 +267,29 @@ const COUNTRY_FLAGS: Record<string, string> = {
 
 /**
  * Resolves all countries where `siteId` ranks in the Top 20.
- * Queries Supabase `country_rankings` first (with 3000ms timeout) and falls back
- * to `pinnedSiteIds` and `getRegionalProfile` in `COUNTRIES` if Supabase is unreachable.
+ * Queries Turso `country_rankings` first (with 3000ms timeout) and falls back
+ * to `pinnedSiteIds` and `getRegionalProfile` in `COUNTRIES` if Turso is unreachable.
  */
 export async function getSiteCountryRankings(siteId: string): Promise<SiteCountryRank[]> {
   const results = new Map<string, SiteCountryRank>();
 
-  if (supabaseUrl && supabaseKey) {
+  if (isTursoConfigured()) {
     try {
-      const supabase = createClient(supabaseUrl, supabaseKey);
-      const { data } = await withTimeout(
-        supabase
-          .from('country_rankings')
-          .select('cf_code, site_ids')
-          .contains('site_ids', [siteId]),
-        3000,
-        { data: null, error: null } as { data: { cf_code: string; site_ids: string[] }[] | null; error: null }
+      const rs = await executeWithTimeout(
+        `SELECT cf_code, site_ids
+         FROM country_rankings
+         WHERE EXISTS (
+           SELECT 1 FROM json_each(country_rankings.site_ids) WHERE value = ?
+         )`,
+        [siteId],
+        3000
       );
 
-      if (data && Array.isArray(data)) {
-        for (const row of data) {
-          if (!Array.isArray(row.site_ids)) continue;
-          const idx = row.site_ids.indexOf(siteId);
+      if (rs) {
+        const rows = rowsToObjects<{ cf_code: string; site_ids: unknown }>(rs);
+        for (const row of rows) {
+          const siteIds = parseJsonField<string[]>(row.site_ids, []);
+          const idx = siteIds.indexOf(siteId);
           if (idx >= 0 && idx < 20) {
             const countryMeta = COUNTRIES.find(
               (c) => c.cfCode.toUpperCase() === row.cf_code.toUpperCase()
@@ -309,7 +312,6 @@ export async function getSiteCountryRankings(siteId: string): Promise<SiteCountr
     }
   }
 
-  // Static fallback / backfill for countries not yet in results
   for (const country of COUNTRIES) {
     const code = country.cfCode.toUpperCase();
     if (results.has(code)) continue;

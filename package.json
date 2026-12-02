@@ -12,8 +12,7 @@
     "generate:llms": "npx tsx scripts/generate-llms.ts"
   },
   "dependencies": {
-    "@supabase/ssr": "^0.12.0",
-    "@supabase/supabase-js": "^2.110.2",
+    "@libsql/client": "^0.18.0",
     "@vercel/analytics": "^2.0.1",
     "lru-cache": "^11.5.3",
     "next": "^16.3.8",

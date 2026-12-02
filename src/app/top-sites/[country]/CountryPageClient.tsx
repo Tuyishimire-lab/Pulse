@@ -223,7 +223,7 @@ export default function CountryPageClient({ countryData, sites, allCountries, da
   const faqs = FAQ_ITEMS(countryData, sites);
 
   const sourceLabel: Record<string, { label: string; color: string }> = {
-    'supabase-cache': { label: '📡 Radar Data (cached)', color: 'text-emerald-400 border-emerald-400/20 bg-emerald-400/5' },
+    'turso-cache':   { label: '📡 Radar Data (cached)', color: 'text-emerald-400 border-emerald-400/20 bg-emerald-400/5' },
     'live-radar':    { label: '🛰️ Live Radar Data', color: 'text-emerald-400 border-emerald-400/20 bg-emerald-400/5' },
     'regional-profile': { label: '🌍 PTI Regional Profile', color: 'text-[#82c8e5] border-[#82c8e5]/20 bg-[#82c8e5]/5' },
     'smart-filter':  { label: '🔍 Global Filtered Estimate', color: 'text-amber-400 border-amber-400/20 bg-amber-400/5' },

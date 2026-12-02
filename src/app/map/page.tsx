@@ -1,7 +1,7 @@
 import { Metadata } from 'next';
-import { createClient } from '@supabase/supabase-js';
 import { ALL_COUNTRIES } from '../top-sites/data/countries';
 import { getSites } from '../../lib/getSites';
+import { executeWithTimeout, isTursoConfigured, parseJsonField, rowsToObjects } from '../../lib/turso';
 import MapClientWrapper from './MapClientWrapper';
 import { CURRENT_YEAR } from '../../lib/currentYear';
 
@@ -65,18 +65,25 @@ interface RankingRow {
 }
 
 async function getCountryRankings(): Promise<Map<string, RankingRow>> {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-  const key =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-    '';
-  if (!url || !key) return new Map();
+  if (!isTursoConfigured()) return new Map();
   try {
-    const { data } = await createClient(url, key)
-      .from('country_rankings')
-      .select('cf_code, site_ids, updated_at');
-    return new Map(((data ?? []) as RankingRow[]).map((r) => [r.cf_code.toUpperCase(), r]));
+    const rs = await executeWithTimeout(
+      'SELECT cf_code, site_ids, updated_at FROM country_rankings',
+      [],
+      3000
+    );
+    if (!rs) return new Map();
+    const rows = rowsToObjects<{ cf_code: string; site_ids: unknown; updated_at: string }>(rs);
+    return new Map(
+      rows.map((r) => [
+        r.cf_code.toUpperCase(),
+        {
+          cf_code: r.cf_code,
+          site_ids: parseJsonField<string[]>(r.site_ids, []),
+          updated_at: r.updated_at,
+        },
+      ])
+    );
   } catch {
     return new Map();
   }

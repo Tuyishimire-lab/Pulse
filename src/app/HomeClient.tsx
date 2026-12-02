@@ -1,12 +1,11 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useSyncExternalStore } from 'react';
-import { SITE_META, SiteConfig, CATEGORIES } from './data/sites';
+import { SiteConfig, CATEGORIES } from './data/sites';
 
 import { getSiteDetails, SiteDetails } from './data/details';
-import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { STATIC_TRAFFIC_FACTS } from '../data/marquee';
-import { RadarStatsData, MarqueeItem, SiteDbRow } from '../types/radar';
+import { RadarStatsData, MarqueeItem } from '../types/radar';
 import { parseTrafficMetric } from '../lib/metrics';
 
 // Components
@@ -55,10 +54,9 @@ export default function HomeClient({
   const [selectedSite, setSelectedSite] = useState<SiteConfig | null>(null);
   const [selectedDetails, setSelectedDetails] = useState<SiteDetails | null>(null);
 
-  // ── Supabase - seed with server-fetched data ──────────────────────────────
-  const [dbSites, setDbSites] = useState<SiteConfig[]>(initialSites);
+  // ── Seed with server-fetched data ────────────────────────────────────────
+  const dbSites = initialSites;
   // lastSynced is authoritative only from /api/health (reads sync_log written by cron).
-  // Do NOT use sites[0].updated_at - that column changes on any Supabase write.
   const [lastSynced, setLastSynced] = useState<string | null>(null);
 
   // ── Watchlist & Channels ─────────────────────────────────────────────────
@@ -210,48 +208,7 @@ export default function HomeClient({
     return () => clearTimeout(timer);
   }, []);
 
-  // ── Supabase realtime subscription (incremental updates only) ─────────────
-  // Initial data already loaded from server props - no fetch waterfall
-  useEffect(() => {
-    if (!isSupabaseConfigured) return;
-
-    async function fetchSites() {
-      try {
-        const { data, error } = await supabase
-          .from('sites')
-          .select('id, name, url, rank, category, baseline, baseline_raw, rate, progress, updated_at')
-          .order('rank', { ascending: true });
-
-        if (error) {
-          console.error('Error fetching sites from Supabase:', error);
-          return;
-        }
-        if (data && data.length > 0) {
-          // Merge static metadata (logo, color, glow, asn) from SITE_META onto DB rows
-          setDbSites((prev) => {
-            const historyMap = new Map(prev.map((s) => [s.id, s.rank_history]));
-            return (data as SiteDbRow[]).map((row) => ({
-              ...(SITE_META[row.id] ?? {}),
-              ...row,
-              baselineRaw: row.baseline_raw ?? 0,
-              rank_history: historyMap.get(row.id) ?? row.rank_history,
-            })) as SiteConfig[];
-          });
-          // lastSynced intentionally NOT set here - use /api/health for that
-        }
-      } catch (err) {
-        console.error('Failed to connect to Supabase:', err);
-      }
-    }
-
-    const channel = supabase
-      .channel('schema-db-changes')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'sites' }, () => {
-        fetchSites();
-      })
-      .subscribe();
-    return () => { supabase.removeChannel(channel); };
-  }, []);
+  // Initial data already loaded from server props - no client DB waterfall
 
   // ── Marquee cycling ───────────────────────────────────────────────────────
   useEffect(() => {
@@ -414,60 +371,19 @@ export default function HomeClient({
     const defaultDetails = getSiteDetails(site);
     setSelectedDetails(defaultDetails);
 
-    if (isSupabaseConfigured) {
-      supabase
-        .from('traffic_history')
-        .select('visits_percentage')
-        .eq('site_id', site.id)
-        .order('timestamp', { ascending: true })
-        .limit(24)
-        .then((res: { data: { visits_percentage: number | string }[] | null }) => {
-          const data = res.data;
-          if (data && data.length > 0) {
-            const mappedHistory = data.map((item) => Number(item.visits_percentage));
-            setSelectedDetails((prev) => prev ? { ...prev, trafficHistory: mappedHistory } : null);
-          }
-        });
-
-      supabase
-        .from('sites')
-        .select('keywords')
-        .eq('id', site.id)
-        .single()
-        .then((res: { data: { keywords: string[] } | null }) => {
-          const kw = res?.data?.keywords;
-          if (kw && kw.length > 0) {
-            setSelectedDetails((prev) => prev ? { ...prev, keywords: kw } : null);
-          }
-        });
-
-      if (!site.rank_history || site.rank_history.length < 2) {
-        supabase
-          .from('weekly_snapshots')
-          .select('snapshot_date, sites_data')
-          .order('snapshot_date', { ascending: true })
-          .then(
-            (res: { data: { snapshot_date: string; sites_data: { id: string; rank: number }[] }[] | null }) => {
-              if (res.data && res.data.length > 0) {
-                const hist: { rank: number; date: string }[] = [];
-                for (const snap of res.data) {
-                  const dateStr = snap.snapshot_date ? snap.snapshot_date.split('T')[0] : '';
-                  if (Array.isArray(snap.sites_data)) {
-                    const item = snap.sites_data.find((s) => s && s.id === site.id);
-                    if (item && typeof item.rank === 'number') {
-                      hist.push({ rank: item.rank, date: dateStr });
-                    }
-                  }
-                }
-                if (hist.length >= 2) {
-                  setSelectedSite((curr) => curr && curr.id === site.id ? { ...curr, rank_history: hist } : curr);
-                }
-              }
-            },
-            () => {},
-          );
-      }
+    if (site.keywords && site.keywords.length > 0) {
+      setSelectedDetails((prev) => (prev ? { ...prev, keywords: site.keywords ?? prev.keywords } : null));
     }
+
+    fetch(`/api/sites/${encodeURIComponent(site.id)}/history?range=24h`)
+      .then((res) => (res.ok ? res.json() : { history: [] }))
+      .then((payload: { history?: { visits_percentage: number }[] }) => {
+        if (Array.isArray(payload.history) && payload.history.length > 0) {
+          const mappedHistory = payload.history.map((item) => Number(item.visits_percentage));
+          setSelectedDetails((prev) => (prev ? { ...prev, trafficHistory: mappedHistory } : null));
+        }
+      })
+      .catch(() => {});
 
     // ── Cloudflare Radar: real geographies, device split, traffic curve ──
     const primaryAsn = site.asn?.[0];

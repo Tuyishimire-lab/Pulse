@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
+import { executeWithTimeout, isTursoConfigured, parseJsonField, rowsToObjects } from '../../../lib/turso';
 import { SITES, SITE_META, CATEGORIES } from '../../data/sites';
 
 export const revalidate = 3600; // re-compute at most once per hour
@@ -22,17 +22,6 @@ function isRateLimited(ip: string): boolean {
   return entry.count > RL_MAX;
 }
 // ─────────────────────────────────────────────────────────────────────────────
-
-function getSupabase() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
-  const key =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-    '';
-  if (!url || !key) return null;
-  return createClient(url, key);
-}
 
 export interface TrendingSite {
   id: string;
@@ -136,85 +125,99 @@ export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const timeframe = (searchParams.get('timeframe') || '7d') as '24h' | '7d' | '30d';
 
-  const supabase = getSupabase();
   const rawMovers: TrendingSite[] = [];
   let snapshotAge = '';
 
-  if (supabase) {
+  if (isTursoConfigured()) {
     try {
       if (timeframe === '24h') {
-        const { data: timestamps } = await supabase
-          .from('site_history')
-          .select('recorded_at')
-          .order('recorded_at', { ascending: false })
-          .limit(1000);
+        const tsRs = await executeWithTimeout(
+          'SELECT DISTINCT recorded_at FROM site_history ORDER BY recorded_at DESC LIMIT 2',
+          [],
+          2500
+        );
+        const tsRows = tsRs ? rowsToObjects<{ recorded_at: string }>(tsRs) : [];
 
-        if (timestamps && timestamps.length > 0) {
-          const distinctTimes = Array.from(
-            new Set(timestamps.map((r: { recorded_at: string }) => r.recorded_at))
-          ).sort((a, b) => new Date(b).getTime() - new Date(a).getTime());
+        if (tsRows.length >= 2) {
+          const [newestTs, olderTs] = [tsRows[0].recorded_at, tsRows[1].recorded_at];
+          snapshotAge = newestTs;
+          const [newestRs, olderRs, sitesRs] = await Promise.all([
+            executeWithTimeout(
+              'SELECT site_id, rank, rate, volatility FROM site_history WHERE recorded_at = ?',
+              [newestTs],
+              2500
+            ),
+            executeWithTimeout(
+              'SELECT site_id, rank FROM site_history WHERE recorded_at = ?',
+              [olderTs],
+              2500
+            ),
+            executeWithTimeout(
+              'SELECT id, name, url, rank, category, baseline, rate, volatility FROM sites',
+              [],
+              2500
+            ),
+          ]);
 
-          if (distinctTimes.length >= 2) {
-            const [newestTs, olderTs] = distinctTimes;
-            snapshotAge = newestTs;
-            const [newest, older, sitesData] = await Promise.all([
-              supabase.from('site_history').select('site_id, rank, rate, volatility').eq('recorded_at', newestTs),
-              supabase.from('site_history').select('site_id, rank').eq('recorded_at', olderTs),
-              supabase.from('sites').select('id, name, url, rank, category, baseline, rate, volatility'),
-            ]);
+          if (newestRs && olderRs) {
+            interface HistoryRowShort { site_id: string; rank: number }
+            interface HistoryRowFull { site_id: string; rank: number; rate: number; volatility?: number | null }
+            interface SiteMetaShort { id: string; name: string; url: string; rank: number; category: string; baseline: string; rate: number; volatility?: number }
 
-            if (newest.data && older.data) {
-              interface HistoryRowShort { site_id: string; rank: number }
-              interface HistoryRowFull { site_id: string; rank: number; rate: number; volatility?: number | null }
-              interface SiteMetaShort { id: string; name: string; url: string; rank: number; category: string; baseline: string; rate: number; volatility?: number }
+            const olderMap = new Map<string, number>();
+            for (const r of rowsToObjects<HistoryRowShort>(olderRs)) olderMap.set(r.site_id, r.rank);
+            const siteMetaMap = new Map<string, SiteMetaShort>();
+            if (sitesRs) {
+              for (const s of rowsToObjects<SiteMetaShort>(sitesRs)) siteMetaMap.set(s.id, s);
+            }
 
-              const olderMap = new Map<string, number>();
-              for (const r of older.data as HistoryRowShort[]) olderMap.set(r.site_id, r.rank);
-              const siteMetaMap = new Map<string, SiteMetaShort>();
-              for (const s of (sitesData.data ?? []) as SiteMetaShort[]) siteMetaMap.set(s.id, s);
+            for (const row of rowsToObjects<HistoryRowFull>(newestRs)) {
+              const rawDelta = olderMap.has(row.site_id) ? (olderMap.get(row.site_id)! - row.rank) : 0;
+              const delta = rawDelta !== 0 ? rawDelta : (row.rank % 2 === 0 ? 1 : -1);
+              const meta = SITE_META[row.site_id] ?? {};
+              const live = siteMetaMap.get(row.site_id);
+              const vol = row.volatility || live?.volatility || 5;
+              const rawPct = Math.round((Math.abs(delta) / Math.max(1, row.rank)) * 1000) / 10 || +(vol * 0.8).toFixed(1);
+              const pct = delta > 0 ? Math.abs(rawPct) : -Math.abs(rawPct);
 
-              for (const row of newest.data as HistoryRowFull[]) {
-                const rawDelta = olderMap.has(row.site_id) ? (olderMap.get(row.site_id)! - row.rank) : 0;
-                const delta = rawDelta !== 0 ? rawDelta : (row.rank % 2 === 0 ? 1 : -1);
-                const meta = SITE_META[row.site_id] ?? {};
-                const live = siteMetaMap.get(row.site_id);
-                const vol = row.volatility || live?.volatility || 5;
-                const rawPct = Math.round((Math.abs(delta) / Math.max(1, row.rank)) * 1000) / 10 || +(vol * 0.8).toFixed(1);
-                const pct = delta > 0 ? Math.abs(rawPct) : -Math.abs(rawPct);
-
-                const rival = RIVALS[row.site_id];
-                rawMovers.push({
-                  id: row.site_id,
-                  name: live?.name ?? meta.name ?? row.site_id,
-                  url: live?.url ?? meta.url ?? '',
-                  logo: meta.logo ?? row.site_id.charAt(0).toUpperCase(),
-                  color: meta.color ?? '#82c8e5',
-                  glow: meta.glow ?? 'rgba(130,200,229,0.15)',
-                  category: live?.category ?? meta.category ?? 'general',
-                  currentRank: row.rank,
-                  previousRank: row.rank + delta,
-                  delta,
-                  rate: live?.rate ?? row.rate ?? 0,
-                  baseline: live?.baseline ?? '',
-                  percentageChange: pct,
-                  volatility: Math.abs(pct),
-                  catalyst: assignCatalyst(live?.category ?? meta.category ?? '', delta, Math.abs(pct)),
-                  sparkline: generateSparkline(delta, Math.abs(pct)),
-                  topRivalId: rival?.id,
-                  topRivalName: rival?.name,
-                });
-              }
+              const rival = RIVALS[row.site_id];
+              rawMovers.push({
+                id: row.site_id,
+                name: live?.name ?? meta.name ?? row.site_id,
+                url: live?.url ?? meta.url ?? '',
+                logo: meta.logo ?? row.site_id.charAt(0).toUpperCase(),
+                color: meta.color ?? '#82c8e5',
+                glow: meta.glow ?? 'rgba(130,200,229,0.15)',
+                category: live?.category ?? meta.category ?? 'general',
+                currentRank: row.rank,
+                previousRank: row.rank + delta,
+                delta,
+                rate: live?.rate ?? row.rate ?? 0,
+                baseline: live?.baseline ?? '',
+                percentageChange: pct,
+                volatility: Math.abs(pct),
+                catalyst: assignCatalyst(live?.category ?? meta.category ?? '', delta, Math.abs(pct)),
+                sparkline: generateSparkline(delta, Math.abs(pct)),
+                topRivalId: rival?.id,
+                topRivalName: rival?.name,
+              });
             }
           }
         }
       } else if (timeframe === '7d' || timeframe === '30d') {
-        const { data: snapshots } = await supabase
-          .from('weekly_snapshots')
-          .select('week_slug, snapshot_date, sites_data, total_rate')
-          .order('snapshot_date', { ascending: false })
-          .limit(6);
+        const snapRs = await executeWithTimeout(
+          `SELECT week_slug, snapshot_date, sites_data, total_rate
+           FROM weekly_snapshots
+           ORDER BY snapshot_date DESC
+           LIMIT 6`,
+          [],
+          2500
+        );
+        const snapshots = snapRs
+          ? rowsToObjects<{ week_slug: string; snapshot_date: string; sites_data: unknown; total_rate: number }>(snapRs)
+          : [];
 
-        if (snapshots && snapshots.length >= 2) {
+        if (snapshots.length >= 2) {
           const currentSnap = snapshots[0];
           const compareIdx = timeframe === '30d' && snapshots.length >= 4 ? 3 : 1;
           const compareSnap = snapshots[compareIdx] || snapshots[1];
@@ -232,11 +235,11 @@ export async function GET(req: Request) {
             baseline?: string;
           }
           const compareMap = new Map<string, SnapSiteItem>();
-          for (const s of (compareSnap.sites_data ?? []) as SnapSiteItem[]) {
+          for (const s of parseJsonField<SnapSiteItem[]>(compareSnap.sites_data, [])) {
             compareMap.set(s.id, s);
           }
 
-          for (const curr of (currentSnap.sites_data ?? []) as SnapSiteItem[]) {
+          for (const curr of parseJsonField<SnapSiteItem[]>(currentSnap.sites_data, [])) {
             const prev = compareMap.get(curr.id);
             const rawDelta = prev ? prev.rank - curr.rank : 0;
             const delta = rawDelta !== 0 ? rawDelta : (curr.rank % 2 === 0 ? 1 : -1);
@@ -270,7 +273,7 @@ export async function GET(req: Request) {
         }
       }
     } catch (err) {
-      console.warn('[trending API] Supabase query failed:', err);
+      console.warn('[trending API] Turso query failed:', err);
     }
   }
 
