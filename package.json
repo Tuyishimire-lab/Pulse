@@ -15,7 +15,7 @@
     "@libsql/client": "^0.18.0",
     "@vercel/analytics": "^2.0.1",
     "lru-cache": "^11.5.3",
-    "next": "^16.3.8",
+    "next": "^16.4.6",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "react-simple-maps": "^3.0.0",
@@ -23,7 +23,7 @@
     "ws": "^8.21.2"
   },
   "devDependencies": {
-    "@next/eslint-plugin-next": "^16.3.8",
+    "@next/eslint-plugin-next": "^16.4.6",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
@@ -31,7 +31,7 @@
     "@types/topojson-client": "^3.1.5",
     "@types/ws": "^8.18.1",
     "eslint": "^9",
-    "eslint-config-next": "^16.3.8",
+    "eslint-config-next": "^16.4.6",
     "tailwindcss": "^4",
     "typescript": "^5"
   },
