@@ -363,8 +363,11 @@ export const COUNTRY_NAV: CountryNavItem[] = ALL_COUNTRIES.map(({ slug, name, cf
   flag ? { slug, name, cfCode, flag } : { slug, name, cfCode }
 );
 
-export const COUNTRY_HUB: CountryHubItem[] = ALL_COUNTRIES.map(
-  ({ insight: _insight, localNote: _localNote, ...rest }) => rest
-);
+export const COUNTRY_HUB: CountryHubItem[] = ALL_COUNTRIES.map((country) => {
+  const clone: Partial<CountryData> = { ...country };
+  delete clone.insight;
+  delete clone.localNote;
+  return clone as CountryHubItem;
+});
 
 export const COUNTRY_SLUGS = ALL_COUNTRIES.map((c) => c.slug);

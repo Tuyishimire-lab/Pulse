@@ -142,29 +142,29 @@ export default function HomeClient({
 
   // ── Load persisted state and URL filters on mount ─────────────────────────
   useEffect(() => {
-    // ── Parse URL filters on mount (?search=, ?category=, ?view=) ───────────
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-
-      const searchParam = params.get('search');
-      if (searchParam !== null && searchParam.trim() !== '') {
-        setSearchQuery(searchParam.trim());
-        setCurrentPage(1);
-      }
-
-      const categoryParam = params.get('category')?.trim().toLowerCase();
-      if (categoryParam && CATEGORIES.some((c) => c.id === categoryParam)) {
-        setActiveCategory(categoryParam);
-        setCurrentPage(1);
-      }
-
-      const viewParam = params.get('view')?.trim().toLowerCase();
-      if (viewParam === 'grid' || viewParam === 'list' || viewParam === 'treemap') {
-        setViewLayout(viewParam as 'grid' | 'list' | 'treemap');
-      }
-    }
-
     const timer = setTimeout(() => {
+      // ── Parse URL filters on mount (?search=, ?category=, ?view=) ─────────
+      if (typeof window !== 'undefined') {
+        const params = new URLSearchParams(window.location.search);
+
+        const searchParam = params.get('search');
+        if (searchParam !== null && searchParam.trim() !== '') {
+          setSearchQuery(searchParam.trim());
+          setCurrentPage(1);
+        }
+
+        const categoryParam = params.get('category')?.trim().toLowerCase();
+        if (categoryParam && CATEGORIES.some((c) => c.id === categoryParam)) {
+          setActiveCategory(categoryParam);
+          setCurrentPage(1);
+        }
+
+        const viewParam = params.get('view')?.trim().toLowerCase();
+        if (viewParam === 'grid' || viewParam === 'list' || viewParam === 'treemap') {
+          setViewLayout(viewParam as 'grid' | 'list' | 'treemap');
+        }
+      }
+
       setPageLoadTime(Date.now());
       
       // Check for shareable ?watchlist=id1,id2 in URL query first

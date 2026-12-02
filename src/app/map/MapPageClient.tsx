@@ -636,7 +636,7 @@ export default function MapPageClient({ countryMap }: Props) {
                 (Google, YouTube, Meta apps, Apple, Microsoft, Cloudflare, ChatGPT, and any site in over a third of
                 countries&apos; top 15).
                 {' '}Source: Cloudflare Radar top domains for {radarCount} of {countriesWithData} countries
-                {radarAsOf ? ` (as of ${radarAsOf})` : ''}; the rest use Pulse's curated country lists.
+                {radarAsOf ? ` (as of ${radarAsOf})` : ''}; the rest use Pulse&apos;s curated country lists.
               </p>
             </>
           )}

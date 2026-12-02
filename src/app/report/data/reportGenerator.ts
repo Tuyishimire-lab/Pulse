@@ -14,7 +14,6 @@ import {
   executeWithTimeout,
   isTursoConfigured,
   parseJsonField,
-  rowToObject,
   rowsToObjects,
 } from '../../../lib/turso';
 import { SITE_COUNT } from '../../data/siteCount';
@@ -403,35 +402,7 @@ function formatDate(date: Date): string {
   return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 }
 
-function prevWeekSlug(slug: string): string | null {
-  const date = parseReportSlug(slug);
-  if (!date) return null;
-  const prevMonday = new Date(date);
-  prevMonday.setDate(prevMonday.getDate() - 7);
-  return weekSlugFromDate(prevMonday);
-}
-
 /* ── Fetch snapshots from Turso ─────────────────────────────────────────── */
-
-async function fetchSnapshot(slug: string, timeoutMs = 2500): Promise<WeeklySnapshot | null> {
-  if (!isTursoConfigured()) return null;
-
-  try {
-    const rs = await executeWithTimeout(
-      `SELECT week_slug, snapshot_date, sites_data, category_totals, total_rate, outage_count, ai_stories, intraweek_metrics
-       FROM weekly_snapshots
-       WHERE week_slug = ?
-       LIMIT 1`,
-      [slug],
-      timeoutMs
-    );
-    const data = rs ? rowToObject<Record<string, unknown>>(rs) : null;
-    if (!data) return null;
-    return hydrateSnapshotRow(data);
-  } catch {
-    return null;
-  }
-}
 
 /**
  * Executes a single batched query protected by a 2500ms timeout guard.

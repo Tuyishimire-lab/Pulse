@@ -73,7 +73,10 @@ export default function SitePageClient({
   faqItems,
   siteHealth,
 }: SitePageClientProps) {
-  const [site, setSite] = useState<SiteConfig | null | undefined>(() => initialSite ?? SITES.find((s) => s.id === id));
+  const site = useMemo(
+    () => initialSite ?? SITES.find((s) => s.id === id) ?? null,
+    [initialSite, id]
+  );
   const details = useMemo(() => (site ? getSiteDetails(site) : null), [site]);
 
   const timerRef = useRef<HTMLDivElement>(null);
@@ -90,42 +93,19 @@ export default function SitePageClient({
   const [heroLinkCopied, setHeroLinkCopied] = useState<boolean>(false);
 
   // Enrichment data (CrUX, Wikipedia, Security) - initialized from server SSR props
-  const [enrichment, setEnrichment] = useState<SiteEnrichmentData | null>(initialEnrichment ?? null);
-  const [catRank, setCatRank] = useState<number | undefined>(categoryRank);
-  const [catTotal, setCatTotal] = useState<number | undefined>(categoryTotal);
-  const [competitors, setCompetitors] = useState<SiteConfig[]>(categoryCompetitors ?? []);
+  const [fetchedEnrichment, setFetchedEnrichment] = useState<SiteEnrichmentData | null>(null);
+  const enrichment = initialEnrichment !== undefined ? initialEnrichment : fetchedEnrichment;
+  const catRank = categoryRank;
+  const catTotal = categoryTotal;
+  const competitors = useMemo(() => categoryCompetitors ?? [], [categoryCompetitors]);
 
   useEffect(() => {
-    if (initialSite) {
-      setSite(initialSite);
-    } else {
-      setSite(SITES.find((s) => s.id === id) ?? null);
-    }
-  }, [initialSite, id]);
-
-  useEffect(() => {
-    if (initialEnrichment !== undefined) {
-      setEnrichment(initialEnrichment);
-      return;
-    }
-    if (!site) return;
+    if (initialEnrichment !== undefined || !site) return;
     fetch(`/api/site-enrichment?id=${site.id}`)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error("API Error"))))
-      .then(setEnrichment)
+      .then(setFetchedEnrichment)
       .catch(() => {});
   }, [site, initialEnrichment]);
-
-  useEffect(() => {
-    if (categoryRank !== undefined) setCatRank(categoryRank);
-  }, [categoryRank]);
-
-  useEffect(() => {
-    if (categoryTotal !== undefined) setCatTotal(categoryTotal);
-  }, [categoryTotal]);
-
-  useEffect(() => {
-    if (categoryCompetitors !== undefined) setCompetitors(categoryCompetitors);
-  }, [categoryCompetitors]);
 
 
   useEffect(() => {
@@ -468,7 +448,7 @@ export default function SitePageClient({
       delta,
       sorted,
     };
-  }, [site?.rank_history]);
+  }, [site]);
 
   const resolvedFaqItems = useMemo(() => {
     if (faqItems && faqItems.length > 0) return faqItems;

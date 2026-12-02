@@ -56,9 +56,11 @@ export default function StatusPageClient({
 
   // Hydration-safe timestamp initialization + 60s visibility-aware polling
   useEffect(() => {
-    setLastRefreshed(
-      new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-    );
+    const initTimer = setTimeout(() => {
+      setLastRefreshed(
+        new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+      );
+    }, 0);
 
     const pollOutages = async () => {
       if (typeof document !== 'undefined' && document.hidden) return;
@@ -83,7 +85,10 @@ export default function StatusPageClient({
     };
 
     const intervalId = setInterval(pollOutages, 60000);
-    return () => clearInterval(intervalId);
+    return () => {
+      clearTimeout(initTimer);
+      clearInterval(intervalId);
+    };
   }, []);
 
   // Filter setters that reset currentPage to 1

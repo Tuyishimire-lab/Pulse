@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+
 export default function ErrorBoundary({
   error,
   reset,
@@ -18,7 +20,7 @@ export default function ErrorBoundary({
       <h2 className="text-3xl font-bold tracking-tight text-white">Something went wrong!</h2>
       
       <p className="text-gray-400 max-w-lg">
-        We're sorry, but we encountered an unexpected error while trying to load this page. 
+        We&apos;re sorry, but we encountered an unexpected error while trying to load this page. 
         You can try refreshing or go back home.
       </p>
 
@@ -37,12 +39,12 @@ export default function ErrorBoundary({
         >
           Try again
         </button>
-        <a 
+        <Link
           href="/"
           className="bg-white/10 text-white font-semibold py-2 px-6 rounded-lg hover:bg-white/20 transition-colors"
         >
           Go back home
-        </a>
+        </Link>
       </div>
     </div>
   );

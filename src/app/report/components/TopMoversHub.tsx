@@ -39,9 +39,22 @@ export interface TopMoversHubItem {
   site: SiteSummary;
 }
 
+export interface RawMoverInput extends Partial<SiteSummary> {
+  site?: SiteSummary;
+  rankChange?: number;
+  prevRank?: number;
+  prevRate?: number;
+  trafficDelta?: number;
+  velocityGrowthPct?: number;
+  runRateImpact?: number;
+  highlight?: string;
+  history?: { rank: number; date: string }[];
+  confidence?: ConfidenceBand;
+}
+
 export interface TopMoversHubProps {
   report?: WeeklyReport;
-  sites?: any[];
+  sites?: RawMoverInput[];
   topMovers?: TopMover[];
   breakoutRadar?: BreakoutPlatform[];
   isLive?: boolean;
@@ -178,10 +191,11 @@ export function TopMoversHub({
       });
     }
 
-    return rawList.map((item: any) => {
-      const site: SiteSummary = item.site || item;
+    return rawList.map((item: RawMoverInput) => {
+      const site: Partial<SiteSummary> = item.site || item;
       const lookupKey = site.id || item.id;
-      const nameKey = (site.name || item.name || '').toLowerCase();
+      const resolvedName = site.name || item.name || 'Unknown Platform';
+      const nameKey = resolvedName.toLowerCase();
       const moverMatch =
         (lookupKey ? topMoversMap.get(lookupKey) : undefined) ||
         (nameKey ? topMoversMap.get(nameKey) : undefined);
@@ -232,13 +246,36 @@ export function TopMoversHub({
               { rank: currRank, date: 'curr' },
             ];
 
+      const resolvedId =
+        site.id || item.id || resolvedName.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const resolvedUrl = site.url || item.url || '#';
+      const resolvedBaseline = site.baseline || item.baseline || 'N/A';
+      const resolvedCategory = site.category || item.category || 'General';
+      const resolvedColor = site.color || item.color || '#82c8e5';
+      const resolvedLogo = site.logo || item.logo || getPlatformMonogram(resolvedName);
+      const resolvedSite: SiteSummary = {
+        id: resolvedId,
+        name: resolvedName,
+        url: resolvedUrl,
+        rank: currRank,
+        rate,
+        baseline: resolvedBaseline,
+        category: resolvedCategory,
+        color: resolvedColor,
+        logo: resolvedLogo,
+        keywords: site.keywords,
+        confidence: site.confidence,
+        webVitals: site.webVitals,
+        wiki: site.wiki,
+      };
+
       return {
-        id: site.id || item.id || site.name.toLowerCase().replace(/[^a-z0-9]/g, ''),
-        name: site.name || item.name,
-        domain: (site.url || item.url || '')
+        id: resolvedId,
+        name: resolvedName,
+        domain: resolvedUrl
           .replace(/^https?:\/\//i, '')
           .replace(/\/.*$/, ''),
-        url: site.url || item.url || '#',
+        url: resolvedUrl,
         rank: currRank,
         prevRank,
         rate,
@@ -247,17 +284,17 @@ export function TopMoversHub({
         runRateImpact,
         trafficDelta: Math.round(trafficDelta * 10) / 10,
         rankChange,
-        baseline: site.baseline || item.baseline || 'N/A',
-        category: site.category || item.category || 'General',
-        color: site.color || item.color || '#82c8e5',
-        logo: site.logo || item.logo || getPlatformMonogram(site.name || item.name),
+        baseline: resolvedBaseline,
+        category: resolvedCategory,
+        color: resolvedColor,
+        logo: resolvedLogo,
         confidence: item.confidence || moverMatch?.confidence || site.confidence,
         highlight:
           item.highlight ||
           moverMatch?.highlight ||
           (breakoutMatch ? `Velocity surge of +${velocityGrowthPct.toFixed(1)}%` : undefined),
         history,
-        site,
+        site: resolvedSite,
       };
     });
   }, [report, sites, topMovers, breakoutRadar]);
@@ -311,7 +348,7 @@ export function TopMoversHub({
         return movers;
       }
     }
-  }, [allItems, activeTab]);
+  }, [allItems, activeTab, totalCatalogSize]);
 
   // Display slicing: in Volume tab, allow view of all 100 or top 10
   const displayedItems = useMemo(() => {

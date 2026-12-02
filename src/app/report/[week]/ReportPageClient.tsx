@@ -9,7 +9,6 @@ import { exportWeeklyReportToCsv, exportWeeklyReportToJson } from '../../../util
 import ReportSubscribeCard from '../components/ReportSubscribeCard';
 import TrajectoryChartIsland from '../components/TrajectoryChartIsland';
 import TopMoversHub from '../components/TopMoversHub';
-import RankSparkline from '../../components/ui/RankSparkline';
 
 interface Props {
   report: WeeklyReport;

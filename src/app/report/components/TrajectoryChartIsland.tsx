@@ -80,12 +80,10 @@ export default function TrajectoryChartIsland({
   const chartW = width - padding.left - padding.right;
   const chartH = height - padding.top - padding.bottom;
 
-  const { points, minRate, maxRate, lineD, areaD, healthLineD, leftTicks, rightTicks } = useMemo(() => {
+  const { points, lineD, areaD, healthLineD, leftTicks, rightTicks } = useMemo(() => {
     if (!trajectory || trajectory.length < 2) {
       return {
         points: [],
-        minRate: 0,
-        maxRate: 0,
         lineD: '',
         areaD: '',
         healthLineD: '',
@@ -134,8 +132,6 @@ export default function TrajectoryChartIsland({
 
     return {
       points: pts,
-      minRate: minR,
-      maxRate: maxR,
       lineD: lD,
       areaD: aD,
       healthLineD: hD,
