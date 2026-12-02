@@ -120,8 +120,8 @@ jobs:
 
       - name: Commit updated baselines (if changed)
         run: |
-          git config user.name  "Pulse Engine Bot"
-          git config user.email "bot@pulstraffic.com"
+          git config user.name  "Tuyishimire-lab"
+          git config user.email "tuyishime1angel@gmail.com"
           git add scripts/pulse_engine/static_baselines.py
           # Only commit if the file actually changed
           git diff --cached --quiet || git commit -m "data(baselines): automated monthly update — $(date +'%B %Y')"
