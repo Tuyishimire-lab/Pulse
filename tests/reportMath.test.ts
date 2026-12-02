@@ -1,5 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { computeTopMovers } from '../src/app/report/data/moversAndStories';
+import { calculateWIHI as directCalculateWIHI } from '../src/app/report/data/telemetryCalculators';
 import {
   assignConfidenceBand,
   calculateIntraweekMetrics,
@@ -154,6 +156,50 @@ describe('Weekly Report intelligence calculators (reportGenerator.ts)', () => {
     assert.equal(breakouts[0].runRateImpact, computeRunRateImpact(140, 100));
     assert.equal(breakouts[1].site.id, 'edge31');
     assert.equal(breakouts[1].velocityGrowthPct, 15);
+  });
+
+  it('re-exports calculator functions cleanly and enforces |rankChange| >= 2 in computeTopMovers', () => {
+    assert.equal(calculateWIHI, directCalculateWIHI);
+
+    const baseSites: SiteSummary[] = [
+      makeSiteSummary({ id: 'google', rank: 1, rate: 32000 }),
+      makeSiteSummary({ id: 'youtube', rank: 2, rate: 13000 }),
+      makeSiteSummary({ id: 'chatgpt', rank: 5, rate: 2000 }),
+      makeSiteSummary({ id: 'claude', rank: 12, rate: 500 }),
+      makeSiteSummary({ id: 'perplexity', rank: 15, rate: 400 }),
+      makeSiteSummary({ id: 'cursor', rank: 20, rate: 300 }),
+    ];
+
+    // No prior snapshot -> hasRealMovers is false and returns top 5
+    const initial = computeTopMovers(baseSites, null);
+    assert.equal(initial.hasRealMovers, false);
+    assert.equal(initial.movers.length, 5);
+    assert.equal(initial.movers[0].site.id, 'google');
+
+    // Slight +/- 1 rank shift -> below threshold (|rankChange| < 2)
+    const slightShift: SiteSummary[] = [
+      makeSiteSummary({ id: 'google', rank: 1, rate: 32000 }),
+      makeSiteSummary({ id: 'youtube', rank: 2, rate: 13000 }),
+      makeSiteSummary({ id: 'chatgpt', rank: 4, rate: 2100 }),
+      makeSiteSummary({ id: 'claude', rank: 13, rate: 490 }),
+      makeSiteSummary({ id: 'perplexity', rank: 15, rate: 400 }),
+      makeSiteSummary({ id: 'cursor', rank: 20, rate: 300 }),
+    ];
+    assert.equal(computeTopMovers(slightShift, baseSites).hasRealMovers, false);
+
+    // Meaningful +/- 3 rank shift -> qualifies with hasRealMovers = true
+    const realShift: SiteSummary[] = [
+      makeSiteSummary({ id: 'google', rank: 1, rate: 32000 }),
+      makeSiteSummary({ id: 'youtube', rank: 2, rate: 13000 }),
+      makeSiteSummary({ id: 'chatgpt', rank: 5, rate: 2000 }),
+      makeSiteSummary({ id: 'claude', rank: 9, rate: 650 }),
+      makeSiteSummary({ id: 'perplexity', rank: 15, rate: 400 }),
+      makeSiteSummary({ id: 'cursor', rank: 20, rate: 300 }),
+    ];
+    const qualified = computeTopMovers(realShift, baseSites);
+    assert.equal(qualified.hasRealMovers, true);
+    assert.equal(qualified.movers[0].site.id, 'claude');
+    assert.equal(qualified.movers[0].rankChange, 3);
   });
 });
 

@@ -6,6 +6,7 @@ import Footer from "./components/Footer";
 import { CURRENT_YEAR } from "../lib/currentYear";
 import { SITE_COUNT } from "./data/siteCount";
 import "./globals.css";
+import "./styles/print.css";
 
 const outfit = Outfit({
   subsets: ["latin"],
