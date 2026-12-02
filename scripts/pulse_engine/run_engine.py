@@ -74,7 +74,10 @@ def run_pulse_engine(run_validation_report: bool = True):
     else:
         print(f"  Comparing Tranco {anchor_date} -> {now_date}")
 
-    site_urls = {sid: (db_lookup.get(sid) or {}).get("url", "") for sid in STATIC_BASELINES}
+    site_urls = {
+        sid: (db_lookup.get(sid) or {}).get("url") or SITE_META.get(sid, {}).get("url", "")
+        for sid in STATIC_BASELINES
+    }
     tranco_domains = resolve_tranco_domains(site_urls)
     live = compute_live(STATIC_BASELINES, tranco_domains, tranco_now, tranco_anchor)
     live_values = {sid: v["adjusted"] for sid, v in live.items()}
@@ -127,10 +130,10 @@ def run_pulse_engine(run_validation_report: bool = True):
                 [
                     site_id,
                     meta.get("name", site_id.capitalize()),
-                    f"https://{site_id}.com",
+                    meta.get("url", f"https://{site_id}.com"),
                     meta.get("category", "dev"),
                     meta.get("color", "#82c8e5"),
-                    "rgba(130,200,229,0.15)",
+                    meta.get("glow", "rgba(130,200,229,0.15)"),
                     meta.get("logo", site_id[:2].upper()),
                     rank,
                     baseline_str,

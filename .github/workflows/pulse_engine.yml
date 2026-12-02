@@ -3,7 +3,7 @@ name: Pulse Engine — Automated Data Updates
 # ── What this does ─────────────────────────────────────────────────────────────
 #
 #  JOB 1: run-engine (daily, 06:00 UTC)
-#    - Pushes rank/baseline/rate from STATIC_BASELINES → Supabase (immutable truth)
+#    - Pushes rank/baseline/rate from shared data/catalog.json → Turso (live adjusted)
 #    - Updates volatility & trend from Cloudflare Radar + Google Trends signals
 #    - Overwrites weekly snapshot with fresh category breakdown
 #    → This is the "manual step" you used to run locally — now fully automated.
@@ -11,7 +11,7 @@ name: Pulse Engine — Automated Data Updates
 #  JOB 2: update-baselines (1st of every month, 05:00 UTC)
 #    - Fetches the latest SimilarWeb-equivalent data from Similarweb public API
 #      (or falls back to a curated update script if API unavailable)
-#    - Commits any changes to static_baselines.py, triggering the daily job
+#    - Commits any changes to data/catalog.json, triggering the daily job
 #    → Automates the "update the numbers monthly" step.
 #
 #  Both jobs can also be triggered manually from the GitHub Actions tab.
@@ -122,7 +122,7 @@ jobs:
         run: |
           git config user.name  "Tuyishimire-lab"
           git config user.email "tuyishime1angel@gmail.com"
-          git add scripts/pulse_engine/static_baselines.py
+          git add data/catalog.json
           # Only commit if the file actually changed
           git diff --cached --quiet || git commit -m "data(baselines): automated monthly update — $(date +'%B %Y')"
           git push || echo "Nothing to push"

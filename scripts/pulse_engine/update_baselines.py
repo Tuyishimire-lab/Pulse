@@ -9,10 +9,10 @@ For each non-protected site with Tranco data at both dates:
     new_baseline = baseline x clamp((tranco_at_anchor / tranco_now) ** ELASTICITY, ±15%)
 Changes under 5% are skipped to avoid churn. Same formula/safeguards as live_rank.py.
 
-Domains come from the Supabase `sites` table (all catalog sites), not a hardcoded list.
+Domains come from the Turso `sites` table (with fallback to `data/catalog.json` URLs).
 """
 
-import re
+import json
 import sys
 from datetime import date
 from pathlib import Path
@@ -23,28 +23,34 @@ sys.path.insert(0, str(root_dir))
 from scripts.pulse_engine.config import TURSO_AUTH_TOKEN, TURSO_DATABASE_URL
 from scripts.pulse_engine.live_rank import compute_live, resolve_tranco_domains
 from scripts.pulse_engine.signals import fetch_tranco_list
-from scripts.pulse_engine.static_baselines import BASELINE_ANCHOR_DATE, STATIC_BASELINES
+from scripts.pulse_engine.static_baselines import (
+    BASELINE_ANCHOR_DATE,
+    CATALOG_PATH,
+    SITE_META,
+    STATIC_BASELINES,
+    load_catalog,
+)
 from scripts.pulse_engine.turso_client import TursoClient
 
 MIN_CHANGE_PCT = 5.0
-BASELINES_PATH = Path(__file__).parent / "static_baselines.py"
 
 
 def rewrite_baselines(updated: dict[str, int], new_anchor_date: str) -> None:
-    """Rewrite STATIC_BASELINES values and BASELINE_ANCHOR_DATE in static_baselines.py."""
-    source = BASELINES_PATH.read_text(encoding="utf-8")
+    """Update baselineRaw values and anchorDate directly in shared data/catalog.json."""
+    catalog = load_catalog()
+    catalog["anchorDate"] = new_anchor_date
 
-    def replacement(m: re.Match) -> str:
-        new_val = updated.get(m.group(1))
-        if new_val is None:
-            return m.group(0)
-        return m.group(0).replace(m.group(2), f"{new_val:_}")
+    for site in catalog["sites"]:
+        new_val = updated.get(site["id"])
+        if new_val is not None:
+            site["baselineRaw"] = int(new_val)
 
-    source = re.sub(r'"(\w+)":\s+([\d_]+),', replacement, source)
-    source = re.sub(r'BASELINE_ANCHOR_DATE: str = "[\d-]+"', f'BASELINE_ANCHOR_DATE: str = "{new_anchor_date}"', source)
-    source = re.sub(r"Last updated: [\d-]+", f"Last updated: {new_anchor_date}", source)
-    BASELINES_PATH.write_text(source, encoding="utf-8")
-    print(f"  Rewrote {BASELINES_PATH.name} (anchor date -> {new_anchor_date}).")
+    catalog["sites"].sort(key=lambda s: (-int(s["baselineRaw"]), s["id"]))
+    CATALOG_PATH.write_text(
+        json.dumps(catalog, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    print(f"  Updated {CATALOG_PATH.relative_to(root_dir)} (anchorDate -> {new_anchor_date}).")
 
 
 def run_baseline_update():
@@ -70,7 +76,9 @@ def run_baseline_update():
         return
     print(f"[2/3] Tranco {anchor_date} -> {now_date}")
 
-    domains = resolve_tranco_domains({sid: urls.get(sid, "") for sid in STATIC_BASELINES})
+    domains = resolve_tranco_domains(
+        {sid: urls.get(sid) or SITE_META.get(sid, {}).get("url", "") for sid in STATIC_BASELINES}
+    )
     live = compute_live(STATIC_BASELINES, domains, tranco_now, tranco_anchor)
 
     print("[3/3] Applying changes >= 5%...")

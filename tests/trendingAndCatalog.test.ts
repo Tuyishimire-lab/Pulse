@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import catalog from '../data/catalog.json' with { type: 'json' };
 import { CATEGORIES, SITE_META, SITES } from '../src/app/data/sites';
 import { SITE_COUNT } from '../src/app/data/siteCount';
 import { buildDataset, groupHistory, pickBaseline } from '../src/lib/getTrendingData';
@@ -144,6 +145,36 @@ describe('200-site catalog integrity invariants (sites.ts)', () => {
     const supabaseSite = SITES.find((s) => s.id === 'supabase');
     assert.ok(supabaseSite, 'Tracked website supabase must remain in SITES catalog');
     assert.equal(supabaseSite.url, 'https://supabase.com');
+  });
+
+  it('matches shared data/catalog.json with deterministic descending baselineRaw ranking', () => {
+    assert.match(catalog.anchorDate, /^\d{4}-\d{2}-\d{2}$/);
+    assert.equal(catalog.sites.length, SITE_COUNT);
+    assert.deepEqual(CATEGORIES, catalog.categories);
+
+    const catalogById = new Map(catalog.sites.map((entry) => [entry.id, entry]));
+    assert.equal(catalogById.size, SITE_COUNT);
+
+    for (let idx = 0; idx < SITES.length; idx++) {
+      const site = SITES[idx];
+      assert.equal(site.rank, idx + 1);
+      if (idx > 0) {
+        assert.ok(
+          SITES[idx - 1].baselineRaw >= site.baselineRaw,
+          `Expected non-increasing baselineRaw at rank ${site.rank}`
+        );
+      }
+
+      const raw = catalogById.get(site.id);
+      assert.ok(raw, `Missing data/catalog.json record for ${site.id}`);
+      assert.equal(site.name, raw.name);
+      assert.equal(site.url, raw.url);
+      assert.equal(site.category, raw.category);
+      assert.equal(site.baselineRaw, raw.baselineRaw);
+      assert.equal(site.logo, raw.logo);
+      assert.equal(site.color, raw.color);
+      assert.equal(site.glow, raw.glow);
+    }
   });
 });
 
