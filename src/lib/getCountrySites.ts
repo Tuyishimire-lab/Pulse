@@ -6,7 +6,7 @@
 //  Tier 4  PTI Regional Profile - curated per-region 20-site lists, no Baidu/Yandex
 //  Tier 5  Smart-filtered global fallback - global top-20 minus region-irrelevant sites
 
-import { SiteConfig } from '../app/data/sites';
+import type { SiteConfig } from '../app/data/sites';
 import { COUNTRIES } from '../app/top-sites/data/countries';
 import { getRegionalProfile, GLOBALLY_IRRELEVANT } from '../app/top-sites/data/regionalProfiles';
 import {

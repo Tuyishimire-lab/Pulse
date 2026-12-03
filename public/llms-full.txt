@@ -278,6 +278,13 @@ Base traffic estimation follows a Zipf power law anchored to verified macro traf
 - API Endpoint: GET https://www.pulstraffic.com/api/ai-index
 - Response: Daily RFC 9309 robots.txt allow/block breakdown across 9 AI crawlers (GPTBot, OAI-SearchBot, ClaudeBot, PerplexityBot, Google-Extended, Meta-ExternalAgent, Applebot-Extended, CCBot, Amazonbot), /llms.txt adoption, changelog diffs, and CDN/HTTP/3/IPv6 edge stack fingerprints.
 
+### Open REST API v1 & Remote MCP Server
+- Developer Hub: https://www.pulstraffic.com/developers
+- OpenAPI 3.1 Spec: https://www.pulstraffic.com/api/v1/openapi.json
+- Remote MCP Endpoint (Streamable HTTP): https://www.pulstraffic.com/api/mcp
+- Versioned Endpoints: /api/v1/sites, /api/v1/sites/{id}, /api/v1/benchmark?sites=..., /api/v1/ai-index, /api/v1/trending, /api/v1/countries/{code}
+- Shareable Cohort Benchmarks: https://www.pulstraffic.com/benchmark?sites=chatgpt,claude,gemini,perplexity
+
 ### Search Engine Sitemap
 - Location: https://www.pulstraffic.com/sitemap.xml
 - Index: 700+ canonical routes covering site profiles, comparisons, country hubs, and weekly intelligence reports.

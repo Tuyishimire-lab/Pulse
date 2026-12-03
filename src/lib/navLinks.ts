@@ -42,6 +42,11 @@ export const RANKINGS_DROPDOWN_LINKS: NavDropdownItem[] = [
     label: 'Traffic Map',
     description: 'Interactive global traffic choropleth',
   },
+  {
+    href: '/benchmark',
+    label: 'Cohort Benchmark',
+    description: 'Compare 2–8 platforms side-by-side',
+  },
 ];
 
 /**
@@ -65,6 +70,7 @@ export function getPlatformLinks(): NavLink[] {
     { href: '/top-sites',                      label: 'Top Sites' },
     { href: '/trending',                       label: 'Trending' },
     { href: '/compare',                        label: 'Compare' },
+    { href: '/benchmark',                      label: 'Cohort Benchmark' },
     { href: '/category/ai',                    label: 'Categories' },
     { href: '/map',                            label: 'Traffic Map' },
     { href: '/status',                         label: 'Live Status' },
@@ -79,6 +85,7 @@ export function getPlatformLinks(): NavLink[] {
  */
 export const RESOURCE_LINKS: NavLink[] = [
   { href: '/methodology', label: 'Data & Methodology' },
+  { href: '/developers',  label: 'API & MCP Docs' },
   { href: '/about',       label: 'About Pulse' },
   { href: '/privacy',     label: 'Privacy Policy' },
   { href: '/terms',       label: 'Terms of Service' },

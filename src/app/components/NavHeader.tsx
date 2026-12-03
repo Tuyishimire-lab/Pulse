@@ -36,7 +36,8 @@ export default function NavHeader() {
     pathname.startsWith('/trending') ||
     pathname.startsWith('/top-sites') ||
     pathname.startsWith('/category') ||
-    pathname.startsWith('/map');
+    pathname.startsWith('/map') ||
+    pathname.startsWith('/benchmark');
 
   useEffect(() => {
     const handleOutsideClick = (event: MouseEvent) => {
