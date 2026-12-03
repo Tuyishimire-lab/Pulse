@@ -1261,7 +1261,7 @@ export default function SitePageClient({
         <section className="w-full max-w-[800px] px-6 mt-6 mb-2">
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-xs font-bold text-[#82c8e5] uppercase tracking-wider m-0">
-              Head-to-Head Traffic Battles — {site.name} vs Rivals
+              Head-to-Head Traffic Battles: {site.name} vs Rivals
             </h2>
             <Link
               href="/compare"

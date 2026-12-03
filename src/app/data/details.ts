@@ -1114,7 +1114,7 @@ const TOP_100_DETAILS: Record<string, SiteDossier> = {
   },
   arxiv: {
     description: "arXiv is the open-access scientific preprint repository maintained by Cornell University, hosting over 2.4 million papers in AI, physics, and mathematics.",
-    funFact: "Virtually every foundational breakthrough in modern machine learning—from the Transformer paper to DeepSeek—was published first on arXiv.",
+    funFact: "Virtually every foundational breakthrough in modern machine learning, from the Transformer paper to DeepSeek, was published first on arXiv.",
     founded: "1991",
     headquarters: "Ithaca, NY",
     businessModel: "Cornell University, Simons Foundation & Member Institutions",

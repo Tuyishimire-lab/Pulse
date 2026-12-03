@@ -40,7 +40,7 @@ export default function StatusIndicatorBadge({
   return (
     <Link
       href="/status"
-      title={`${siteName} Health: ${detail} — Click to open Live Internet Outage & Status Tracker`}
+      title={`${siteName} Health: ${detail}. Click to open Live Internet Outage & Status Tracker`}
       className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-all ${styles.bg}`}
     >
       <span className={`w-1.5 h-1.5 rounded-full ${styles.dot} animate-pulse`} />

@@ -344,7 +344,7 @@ export default function AiIndexClient({ rows, changes, summary, updatedAt }: Pro
                 Leading Edge CDN
               </span>
               <div className="text-xl sm:text-2xl font-black text-white mt-1 truncate">
-                {topCdn ? topCdn.provider : '—'}
+                {topCdn ? topCdn.provider : '-'}
               </div>
               <span className="text-[11px] text-[#94a3b8] mt-0.5 block truncate">
                 {topCdn ? `${topCdn.sharePct.toFixed(1)}% share · ${summary.http3AdoptionPct.toFixed(0)}% HTTP/3` : 'Pending scan'}
@@ -747,7 +747,7 @@ export default function AiIndexClient({ rows, changes, summary, updatedAt }: Pro
                             {row.aiPolicy?.llms_txt_present ? (
                               <span className="text-emerald-400 font-bold">Yes</span>
                             ) : (
-                              <span className="text-white/25">—</span>
+                              <span className="text-white/25">-</span>
                             )}
                           </td>
                           <td className="px-3 py-2.5 text-xs text-[#cbd5e1] whitespace-nowrap">

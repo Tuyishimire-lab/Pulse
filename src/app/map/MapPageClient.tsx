@@ -811,7 +811,7 @@ export default function MapPageClient({ countryMap }: Props) {
                         {country.name}
                       </span>
                       <span className="text-[10px] text-[#6d8196] font-mono flex-shrink-0">
-                        {activeLayer === 'penetration' ? country.internetPenetration : (activeLayer === 'ecosystem' ? (country.localPlatformName ?? '—') : country.internetUsers)}
+                        {activeLayer === 'penetration' ? country.internetPenetration : (activeLayer === 'ecosystem' ? (country.localPlatformName ?? '-') : country.internetUsers)}
                       </span>
                     </button>
                   );

@@ -12,7 +12,7 @@ import BenchmarkClient from './BenchmarkClient';
 export const revalidate = 3600;
 
 export const metadata: Metadata = {
-  title: `Cohort Benchmark Builder — Multi-Site Intelligence (${CURRENT_YEAR}) | Pulse`,
+  title: `Cohort Benchmark Builder: Multi-Site Intelligence (${CURRENT_YEAR}) | Pulse`,
   description:
     'Compare 2 to 8 major websites side-by-side across monthly traffic share, request velocity, Core Web Vitals, edge CDN infrastructure, and AI crawler policies.',
   alternates: {

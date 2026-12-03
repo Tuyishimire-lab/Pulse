@@ -127,7 +127,7 @@ export function formatWebhookPayload(
       ? events.map(
           (e) =>
             `• ${e.siteName} (#${e.currentRank}): ${e.headline}${
-              e.evidenceSummary ? ` — ${e.evidenceSummary}` : ''
+              e.evidenceSummary ? `: ${e.evidenceSummary}` : ''
             }`
         )
       : [`• Test webhook verification succeeded for "${alertLabel}".`];
@@ -168,7 +168,7 @@ export function formatWebhookPayload(
       content: `${titlePrefix} **${alertLabel}**`,
       embeds: [
         {
-          title: `${alertLabel} — Telemetry Signals`,
+          title: `${alertLabel} - Telemetry Signals`,
           description: summaryLines.join('\n').slice(0, 3800),
           url: 'https://www.pulstraffic.com/watchlist',
           color: 8571109,

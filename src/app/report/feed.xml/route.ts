@@ -49,7 +49,7 @@ function formatItemDescription(report: WeeklyReport): string {
 
   // 5. Lead Story
   if (report.stories && report.stories.length > 0) {
-    parts.push(`Lead Story: ${report.stories[0].title} — ${report.stories[0].summary}`);
+    parts.push(`Lead Story: ${report.stories[0].title}: ${report.stories[0].summary}`);
   }
 
   return parts.join(' ');
@@ -96,7 +96,7 @@ export async function GET(): Promise<Response> {
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
-    <title>Pulse — Weekly Internet Report</title>
+    <title>Pulse - Weekly Internet Report</title>
     <link>${BASE_URL}/report</link>
     <description>Weekly macroeconomic web traffic intelligence and global DNS velocity analysis.</description>
     <language>en</language>
@@ -121,7 +121,7 @@ ${itemsXml ? `${itemsXml}\n  ` : '  '}</channel>
     const fallbackXml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
-    <title>Pulse — Weekly Internet Report</title>
+    <title>Pulse - Weekly Internet Report</title>
     <link>${BASE_URL}/report</link>
     <description>Weekly macroeconomic web traffic intelligence and global DNS velocity analysis.</description>
     <language>en</language>

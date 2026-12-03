@@ -266,7 +266,7 @@ export default function ComparePageClient({ siteA, siteB, pairData, related, all
           <div className="flex items-center justify-center gap-2.5 mt-4 flex-wrap">
             <a
               href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(
-                `${siteA.name} (#${siteA.rank}, ${siteA.baseline}/mo) vs ${siteB.name} (#${siteB.rank}, ${siteB.baseline}/mo) — ${leaderSite.name} leads by ${disparityRatio}x in live web traffic on @PulseTraffic`
+                `${siteA.name} (#${siteA.rank}, ${siteA.baseline}/mo) vs ${siteB.name} (#${siteB.rank}, ${siteB.baseline}/mo) - ${leaderSite.name} leads by ${disparityRatio}x in live web traffic on @PulseTraffic`
               )}&url=${encodeURIComponent(
                 `https://www.pulstraffic.com/compare/${pairData?.slug || `${siteA.id}-vs-${siteB.id}`}`
               )}`}

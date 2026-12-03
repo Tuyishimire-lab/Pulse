@@ -301,25 +301,25 @@ export default function MethodologyPage() {
                   <a href="/api/v1/openapi.json" className="text-[#82c8e5] hover:underline font-mono">
                     /api/v1/openapi.json
                   </a>{' '}
-                  — OpenAPI 3.1.0 machine specification
+                  - OpenAPI 3.1.0 machine specification
                 </li>
                 <li>
                   <Link href="/developers" className="text-[#82c8e5] hover:underline font-mono">
                     /api/mcp
                   </Link>{' '}
-                  — Remote Streamable-HTTP MCP endpoint (7 tools)
+                  - Remote Streamable-HTTP MCP endpoint (8 tools)
                 </li>
                 <li>
                   <Link href="/ai-index" className="text-[#82c8e5] hover:underline font-mono">
                     /ai-index
                   </Link>{' '}
-                  — Daily RFC 9309 AI crawler &amp; Edge CDN observatory
+                  - Daily RFC 9309 AI crawler &amp; Edge CDN observatory
                 </li>
                 <li>
                   <Link href="/domain" className="text-[#82c8e5] hover:underline font-mono">
                     /domain
                   </Link>{' '}
-                  — Top 2,500 Tranco directory &amp; on-demand audits
+                  - Top 2,500 Tranco directory &amp; on-demand audits
                 </li>
               </ul>
             </div>

@@ -336,7 +336,7 @@ export default function ReportPageClient({ report, prevSlug, nextSlug }: Props) 
                     <div className="text-sm font-bold text-white truncate mt-1">
                       {report.aiAccessSummary.topCdn
                         ? `${report.aiAccessSummary.topCdn.provider} (${report.aiAccessSummary.topCdn.sharePct.toFixed(0)}%)`
-                        : '—'}
+                        : '-'}
                     </div>
                   </div>
                 </div>

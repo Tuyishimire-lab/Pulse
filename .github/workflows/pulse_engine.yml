@@ -1,4 +1,4 @@
-name: Pulse Engine — Automated Data Updates
+name: Pulse Engine - Automated Data Updates
 
 # ── What this does ─────────────────────────────────────────────────────────────
 #
@@ -6,7 +6,7 @@ name: Pulse Engine — Automated Data Updates
 #    - Pushes rank/baseline/rate from shared data/catalog.json → Turso (live adjusted)
 #    - Updates volatility & trend from Cloudflare Radar + Google Trends signals
 #    - Overwrites weekly snapshot with fresh category breakdown
-#    → This is the "manual step" you used to run locally — now fully automated.
+#    → This is the "manual step" you used to run locally - now fully automated.
 #
 #  JOB 2: update-baselines (1st of every month, 05:00 UTC)
 #    - Fetches the latest SimilarWeb-equivalent data from Similarweb public API
@@ -94,7 +94,7 @@ jobs:
             echo "CRON_SECRET not configured in GitHub secrets; skipping remote trigger (Vercel cron runs independently)"
           fi
 
-  # ── JOB 2: Update Baselines (monthly — 1st of each month) ───────────────────
+  # ── JOB 2: Update Baselines (monthly, 1st of each month) ───────────────────
   update-baselines:
     name: Update Monthly Baselines
     runs-on: ubuntu-latest
@@ -133,7 +133,7 @@ jobs:
           git config user.email "tuyishime1angel@gmail.com"
           git add data/catalog.json
           # Only commit if the file actually changed
-          git diff --cached --quiet || git commit -m "data(baselines): automated monthly update — $(date +'%B %Y')"
+          git diff --cached --quiet || git commit -m "data(baselines): automated monthly update - $(date +'%B %Y')"
           git push || echo "Nothing to push"
 
       - name: Run Pulse Engine with updated baselines

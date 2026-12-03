@@ -237,10 +237,10 @@ export default function BenchmarkClient({ catalog, initialSelectedIds }: Props) 
                 Traffic Leader
               </span>
               <div className="text-xl sm:text-2xl font-black text-[#82c8e5] mt-1 truncate">
-                {benchmark.leader ? benchmark.leader.name : '—'}
+                {benchmark.leader ? benchmark.leader.name : '-'}
               </div>
               <span className="text-[11px] text-[#94a3b8] mt-0.5 block truncate">
-                {benchmark.leader ? `${benchmark.leader.sharePct.toFixed(1)}% of cohort` : '—'}
+                {benchmark.leader ? `${benchmark.leader.sharePct.toFixed(1)}% of cohort` : '-'}
               </span>
             </div>
 
@@ -249,7 +249,7 @@ export default function BenchmarkClient({ catalog, initialSelectedIds }: Props) 
                 Fastest LCP (CrUX)
               </span>
               <div className="text-xl sm:text-2xl font-black text-emerald-400 mt-1 truncate">
-                {benchmark.fastestLcpSite ? benchmark.fastestLcpSite.name : '—'}
+                {benchmark.fastestLcpSite ? benchmark.fastestLcpSite.name : '-'}
               </div>
               <span className="text-[11px] text-[#94a3b8] mt-0.5 block truncate">
                 {benchmark.fastestLcpSite ? `${benchmark.fastestLcpSite.lcpP75.toFixed(2)}s p75` : 'Pending CrUX data'}
@@ -261,7 +261,7 @@ export default function BenchmarkClient({ catalog, initialSelectedIds }: Props) 
                 Most AI-Open
               </span>
               <div className="text-xl sm:text-2xl font-black text-amber-300 mt-1 truncate">
-                {benchmark.mostOpenAiSite ? benchmark.mostOpenAiSite.name : '—'}
+                {benchmark.mostOpenAiSite ? benchmark.mostOpenAiSite.name : '-'}
               </div>
               <span className="text-[11px] text-[#94a3b8] mt-0.5 block truncate">
                 {benchmark.mostOpenAiSite
@@ -485,7 +485,7 @@ export default function BenchmarkClient({ catalog, initialSelectedIds }: Props) 
                           {site.lcpP75.toFixed(2)}s
                         </span>
                       ) : (
-                        <span className="text-white/25">—</span>
+                        <span className="text-white/25">-</span>
                       )}
                     </td>
                     <td className="px-3 py-3 text-xs text-[#cbd5e1] whitespace-nowrap">

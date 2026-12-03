@@ -121,7 +121,7 @@ export default function AiPolicyEdgePanel({ aiPolicy, edgeStack }: Props) {
         <div className="px-3 py-2.5 rounded-xl bg-white/[0.03] border border-white/[0.06]">
           <div className="text-[10px] uppercase tracking-wider text-white/40 font-semibold">Probe TTFB</div>
           <div className="text-xs font-bold text-white font-mono mt-0.5">
-            {typeof edgeStack?.ttfb_probe_ms === 'number' ? `${edgeStack.ttfb_probe_ms} ms` : '—'}
+            {typeof edgeStack?.ttfb_probe_ms === 'number' ? `${edgeStack.ttfb_probe_ms} ms` : '-'}
           </div>
         </div>
       </div>

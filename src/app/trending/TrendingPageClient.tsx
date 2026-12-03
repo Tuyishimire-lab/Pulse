@@ -20,7 +20,7 @@ const TIMEFRAMES: { id: Timeframe; label: string; window: string }[] = [
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** Deterministic UTC formatting (identical on server and client — no hydration mismatch). */
+/** Deterministic UTC formatting (identical on server and client - no hydration mismatch). */
 function formatUtc(iso: string | null): string {
   if (!iso) return '';
   const d = new Date(iso);
@@ -218,7 +218,7 @@ export default function TrendingPageClient({ datasets, attributions = {} }: Prop
         </div>
 
         {!ds.available ? (
-          /* Honest empty state — never show simulated movers */
+          /* Honest empty state - never show simulated movers */
           <div className="p-10 rounded-2xl border border-white/[0.08] bg-white/[0.015] text-center">
             <div className="text-base font-bold text-white mb-2">Not enough history for this timeframe yet</div>
             <p className="text-sm text-[#8899aa] max-w-xl mx-auto">
@@ -241,7 +241,7 @@ export default function TrendingPageClient({ datasets, attributions = {} }: Prop
             </div>
           </div>
         ) : ds.risers.length === 0 && ds.fallers.length === 0 ? (
-          /* Real data, but nobody moved — say so plainly instead of showing all-zero grids */
+          /* Real data, but nobody moved - say so plainly instead of showing all-zero grids */
           <div className="p-10 rounded-2xl border border-white/[0.08] bg-white/[0.015] text-center">
             <div className="text-base font-bold text-white mb-2">No rank changes in this window</div>
             <p className="text-sm text-[#8899aa] max-w-xl mx-auto">

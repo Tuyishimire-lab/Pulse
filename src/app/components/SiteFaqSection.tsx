@@ -40,7 +40,7 @@ export default function SiteFaqSection({
           id="site-faq-heading"
           className="text-[11px] font-bold tracking-widest text-[#82c8e5] uppercase m-0"
         >
-          Frequently Asked Questions — {siteName} Traffic &amp; Rankings
+          Frequently Asked Questions: {siteName} Traffic &amp; Rankings
         </h2>
         <span className="text-[10px] font-mono text-white/40 uppercase">
           Verified FAQ Schema

@@ -319,7 +319,7 @@ export default function StatusPageClient({
 
         {/* Section 1: Monitored Catalog Platforms Directory */}
         <section className="mb-10" aria-labelledby="monitored-platforms-heading">
-          {/* Contained Filter Console Card — aligns 100% with Hero Banner & Grid boundaries */}
+          {/* Contained Filter Console Card - aligns 100% with Hero Banner & Grid boundaries */}
           <div className="p-5 sm:p-6 rounded-3xl border border-white/10 bg-white/[0.02] mb-5 shadow-xl space-y-4">
             {/* Console Row 1: Title & Operational Status Segmented Filter */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3.5 border-b border-white/[0.06]">
@@ -449,7 +449,7 @@ export default function StatusPageClient({
               </div>
             </div>
 
-            {/* Console Row 3: Category Filter Pills (Wrapped cleanly inside card — zero right-edge clipping) */}
+            {/* Console Row 3: Category Filter Pills (Wrapped cleanly inside card - zero right-edge clipping) */}
             <div
               className="flex items-center gap-1.5 flex-wrap pt-3 border-t border-white/[0.06]"
               role="tablist"
