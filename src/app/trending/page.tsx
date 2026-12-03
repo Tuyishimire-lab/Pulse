@@ -1,6 +1,7 @@
 import { Metadata } from 'next';
 import { CURRENT_YEAR } from '../../lib/currentYear';
 import { getTrendingData, Timeframe } from '../../lib/getTrendingData';
+import { getAttributedMovers } from '../../lib/getMoveAttribution';
 import TrendingPageClient from './TrendingPageClient';
 
 const BASE_URL = 'https://www.pulstraffic.com';
@@ -32,7 +33,10 @@ export const metadata: Metadata = {
 export const revalidate = 3600; // ISR: re-render at most once per hour
 
 export default async function TrendingPage() {
-  const datasets = await getTrendingData();
+  const [datasets, attributionResult] = await Promise.all([
+    getTrendingData(),
+    getAttributedMovers(60),
+  ]);
 
   // Structured data: top climbers from the first timeframe that has real data
   const order: Timeframe[] = ['7d', '24h', '30d'];
@@ -75,7 +79,10 @@ export default async function TrendingPage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }) }}
       />
-      <TrendingPageClient datasets={datasets} />
+      <TrendingPageClient
+        datasets={datasets}
+        attributions={attributionResult.bySiteId}
+      />
     </>
   );
 }

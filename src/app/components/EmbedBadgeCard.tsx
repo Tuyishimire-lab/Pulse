@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
 import type { SiteConfig } from '../data/sites';
 
 interface EmbedBadgeCardProps {
@@ -177,6 +178,16 @@ export default function EmbedBadgeCard({
             </>
           )}
         </button>
+      </div>
+
+      <div className="mt-3 flex items-center justify-between gap-2 flex-wrap text-[11px] text-[#6d8196]">
+        <span>Verified domain owners automatically unlock a PULSE VERIFIED ✓ emerald badge.</span>
+        <Link
+          href={`/verify?domain=${encodeURIComponent(site.url.replace(/^https?:\/\/(www\.)?/i, '').split('/')[0])}`}
+          className="text-emerald-400 hover:underline font-semibold"
+        >
+          Own this domain? Verify Ownership →
+        </Link>
       </div>
     </div>
   );

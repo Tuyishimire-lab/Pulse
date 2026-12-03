@@ -52,6 +52,11 @@ export const RANKINGS_DROPDOWN_LINKS: NavDropdownItem[] = [
     label: 'Domain Explorer (2,500+)',
     description: 'Browse Top 2,500 & audit any domain live',
   },
+  {
+    href: '/watchlist',
+    label: 'Watchlist & Alerts',
+    description: 'Track custom portfolios with Slack & webhook alerts',
+  },
 ];
 
 /**
@@ -73,6 +78,7 @@ export function getPlatformLinks(): NavLink[] {
   return [
     { href: '/',                               label: 'Live Dashboard' },
     { href: '/domain',                         label: 'Domain Explorer' },
+    { href: '/watchlist',                      label: 'Watchlist & Alerts' },
     { href: '/top-sites',                      label: 'Top Sites' },
     { href: '/trending',                       label: 'Trending' },
     { href: '/compare',                        label: 'Compare' },
@@ -92,6 +98,7 @@ export function getPlatformLinks(): NavLink[] {
 export const RESOURCE_LINKS: NavLink[] = [
   { href: '/methodology', label: 'Data & Methodology' },
   { href: '/developers',  label: 'API & MCP Docs' },
+  { href: '/verify',      label: 'Verify Domain' },
   { href: '/about',       label: 'About Pulse' },
   { href: '/privacy',     label: 'Privacy Policy' },
   { href: '/terms',       label: 'Terms of Service' },

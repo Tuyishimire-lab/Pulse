@@ -115,6 +115,17 @@ export function GET() {
           },
         },
       },
+      '/api/v1/events': {
+        get: {
+          summary: 'Query automated "Why It Moved" telemetry event attributions',
+          parameters: [
+            { name: 'site', in: 'query', schema: { type: 'string', example: 'chatgpt' } },
+            { name: 'tag', in: 'query', schema: { type: 'string', example: 'Mindshare Surge' } },
+            { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 30 } },
+          ],
+          responses: { '200': { description: 'Correlated movement attribution events with supporting evidence signals' } },
+        },
+      },
       '/api/mcp': {
         post: {
           summary: 'Remote Model Context Protocol (MCP) Streamable-HTTP JSON-RPC 2.0 endpoint',

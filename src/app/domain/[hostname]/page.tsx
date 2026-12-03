@@ -7,6 +7,7 @@ import AiPolicyEdgePanel from '../../components/ui/AiPolicyEdgePanel';
 import DomainAuditActions from './DomainAuditActions';
 import { getOrAuditDomainProfile } from '../../../lib/auditDomainLive';
 import { cleanDomain, isValidPublicHostname } from '../../../lib/domainAudit';
+import { executeWithTimeout, isTursoConfigured, rowToObject } from '../../../lib/turso';
 import { assignConfidenceBand } from '../../report/data/telemetryCalculators';
 
 export const dynamic = 'force-dynamic';
@@ -54,11 +55,23 @@ export default async function DomainAuditPage({ params, searchParams }: PageProp
   }
 
   const forceRefresh = sp?.refresh === '1';
-  const profile = await getOrAuditDomainProfile(cleanDomain(decoded), { forceRefresh });
+  const domainClean = cleanDomain(decoded);
+  const [profile, verifiedRs] = await Promise.all([
+    getOrAuditDomainProfile(domainClean, { forceRefresh }),
+    isTursoConfigured()
+      ? executeWithTimeout(
+          'SELECT verified FROM verified_domains WHERE domain = ? AND verified = 1 LIMIT 1',
+          [domainClean],
+          1500
+        )
+      : Promise.resolve(null),
+  ]);
 
   if (!profile) {
     notFound();
   }
+
+  const isVerifiedOwner = Boolean(verifiedRs && rowToObject(verifiedRs));
 
   const effectiveRank = profile.flagshipRank ?? profile.trancoRank ?? profile.oprRank;
   const confidence = effectiveRank ? assignConfidenceBand(effectiveRank) : null;
@@ -116,6 +129,18 @@ export default async function DomainAuditPage({ params, searchParams }: PageProp
                   <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/[0.04] border border-white/10 text-[#94a3b8] uppercase">
                     {profile.category}
                   </span>
+                  {isVerifiedOwner ? (
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 border border-emerald-500/35 text-emerald-300">
+                      ✓ Pulse Verified Owner
+                    </span>
+                  ) : (
+                    <Link
+                      href={`/verify?domain=${encodeURIComponent(profile.domain)}`}
+                      className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/[0.03] hover:bg-emerald-500/10 border border-white/10 hover:border-emerald-500/30 text-[#94a3b8] hover:text-emerald-300 transition-all"
+                    >
+                      Claim Ownership →
+                    </Link>
+                  )}
                 </div>
 
                 <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white m-0 truncate">

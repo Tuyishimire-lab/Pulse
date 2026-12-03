@@ -284,8 +284,10 @@ Base traffic estimation follows a Zipf power law anchored to verified macro traf
 - Developer Hub: https://www.pulstraffic.com/developers
 - OpenAPI 3.1 Spec: https://www.pulstraffic.com/api/v1/openapi.json
 - Remote MCP Endpoint (Streamable HTTP): https://www.pulstraffic.com/api/mcp
-- Versioned Endpoints: /api/v1/sites, /api/v1/sites/{id}, /api/v1/domains, /api/v1/domains/{hostname}, /api/v1/benchmark?sites=..., /api/v1/ai-index, /api/v1/trending, /api/v1/countries/{code}
-- MCP Tools (7): get_top_sites, get_site_profile, benchmark_cohort, get_ai_crawler_index, get_trending_movers, get_country_top_sites, audit_domain
+- Versioned Endpoints: /api/v1/sites, /api/v1/sites/{id}, /api/v1/domains, /api/v1/domains/{hostname}, /api/v1/events, /api/v1/benchmark?sites=..., /api/v1/ai-index, /api/v1/trending, /api/v1/countries/{code}
+- MCP Tools (8): get_top_sites, get_site_profile, benchmark_cohort, get_ai_crawler_index, get_trending_movers, get_country_top_sites, audit_domain, get_movement_attributions
+- Watchlist & Alerts: https://www.pulstraffic.com/watchlist (Slack, Discord & signed HMAC-SHA256 webhooks)
+- Opt-In Domain Ownership Verification: https://www.pulstraffic.com/verify (DNS TXT, .well-known, HTML meta + PULSE VERIFIED SVG badge)
 - Shareable Cohort Benchmarks: https://www.pulstraffic.com/benchmark?sites=chatgpt,claude,gemini,perplexity
 
 ### Search Engine Sitemap

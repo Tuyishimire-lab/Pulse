@@ -8,6 +8,7 @@ import {
 } from './benchmarkCohort';
 import { getAiPolicyIndex } from './getAiPolicyIndex';
 import { getOrAuditDomainProfile } from './auditDomainLive';
+import { getAttributedMovers } from './getMoveAttribution';
 import { cleanDomain, isValidPublicHostname } from './domainAudit';
 import { getSiteCountryRankings, resolveCountrySites } from './getCountrySites';
 import { getBatchSiteEnrichment, getSiteEnrichment } from './getSiteEnrichment';
@@ -158,6 +159,26 @@ export const MCP_TOOLS: McpToolDefinition[] = [
         },
       },
       required: ['domain'],
+    },
+  },
+  {
+    name: 'get_movement_attributions',
+    description:
+      'Retrieve automated "Why It Moved" event attributions explaining recent rank swings via Wikipedia mindshare spikes, AI robots.txt policy shifts, and Radar telemetry.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        site: {
+          type: 'string',
+          description: 'Optional Pulse site ID filter (e.g. "chatgpt", "github")',
+        },
+        limit: {
+          type: 'integer',
+          minimum: 1,
+          maximum: 50,
+          description: 'Max attributed events to return (default 20)',
+        },
+      },
     },
   },
 ];
@@ -464,6 +485,18 @@ async function executeTool(
       return {
         profileUrl: `https://www.pulstraffic.com/domain/${profile.domain}`,
         profile,
+      };
+    }
+
+    case 'get_movement_attributions': {
+      const siteFilter = typeof args.site === 'string' ? args.site.trim().toLowerCase() : '';
+      const rawLimit = typeof args.limit === 'number' ? args.limit : 20;
+      const limit = Math.min(Math.max(Math.round(rawLimit), 1), 50);
+      const { events } = await getAttributedMovers(60);
+      const filtered = siteFilter ? events.filter((e) => e.siteId === siteFilter) : events;
+      return {
+        totalMatching: filtered.length,
+        events: filtered.slice(0, limit),
       };
     }
 

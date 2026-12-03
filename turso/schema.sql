@@ -222,3 +222,60 @@ CREATE TABLE IF NOT EXISTS domain_profiles (
 );
 CREATE INDEX IF NOT EXISTS idx_domain_profiles_audited_at ON domain_profiles(audited_at DESC);
 
+-- 17. Automated "Why It Moved" Event Attributions
+CREATE TABLE IF NOT EXISTS site_move_events (
+  id TEXT PRIMARY KEY,
+  site_id TEXT NOT NULL REFERENCES sites(id) ON DELETE CASCADE,
+  detected_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  timeframe TEXT NOT NULL DEFAULT '7d',
+  direction TEXT NOT NULL,
+  rank_delta INTEGER NOT NULL DEFAULT 0,
+  category_tag TEXT NOT NULL,
+  headline TEXT NOT NULL,
+  evidence_summary TEXT NOT NULL,
+  evidence_signals TEXT NOT NULL DEFAULT '[]',
+  confidence TEXT NOT NULL DEFAULT 'medium'
+);
+CREATE INDEX IF NOT EXISTS idx_site_move_events_detected ON site_move_events(detected_at DESC);
+CREATE INDEX IF NOT EXISTS idx_site_move_events_site ON site_move_events(site_id, detected_at DESC);
+
+-- 18. User Watchlist Alert Rules (Slack / Discord / Webhook)
+CREATE TABLE IF NOT EXISTS watchlist_alerts (
+  id TEXT PRIMARY KEY,
+  label TEXT NOT NULL,
+  channel_type TEXT NOT NULL,
+  webhook_url TEXT NOT NULL,
+  watched_targets TEXT NOT NULL DEFAULT '[]',
+  trigger_rank_delta INTEGER NOT NULL DEFAULT 3,
+  trigger_ai_policy INTEGER NOT NULL DEFAULT 1,
+  trigger_outage INTEGER NOT NULL DEFAULT 1,
+  status TEXT NOT NULL DEFAULT 'active',
+  secret_token TEXT NOT NULL,
+  last_triggered_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+CREATE INDEX IF NOT EXISTS idx_watchlist_alerts_status ON watchlist_alerts(status);
+
+-- 19. Watchlist Webhook Delivery Audit Log
+CREATE TABLE IF NOT EXISTS alert_deliveries (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  alert_id TEXT NOT NULL REFERENCES watchlist_alerts(id) ON DELETE CASCADE,
+  event_type TEXT NOT NULL,
+  payload_summary TEXT NOT NULL,
+  http_status INTEGER,
+  delivered_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+CREATE INDEX IF NOT EXISTS idx_alert_deliveries_alert ON alert_deliveries(alert_id, delivered_at DESC);
+
+-- 20. Opt-In "Pulse Verified" Ownership Records
+CREATE TABLE IF NOT EXISTS verified_domains (
+  domain TEXT PRIMARY KEY,
+  site_id TEXT,
+  verification_token TEXT NOT NULL,
+  method TEXT NOT NULL DEFAULT 'dns_txt',
+  verified INTEGER NOT NULL DEFAULT 0,
+  verified_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+CREATE INDEX IF NOT EXISTS idx_verified_domains_verified ON verified_domains(verified, verified_at DESC);
+

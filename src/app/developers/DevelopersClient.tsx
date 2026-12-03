@@ -71,6 +71,13 @@ const ENDPOINTS: ApiEndpointItem[] = [
     summary: 'Persistent live traffic, AI crawler policy, /llms.txt & edge stack audit for any public domain.',
   },
   {
+    id: 'events',
+    method: 'GET',
+    path: '/api/v1/events',
+    sampleQuery: '/api/v1/events?limit=10',
+    summary: 'Automated "Why It Moved" movement attribution events combining rank velocity, Wikipedia spikes, and AI policy shifts.',
+  },
+  {
     id: 'openapi',
     method: 'GET',
     path: '/api/v1/openapi.json',

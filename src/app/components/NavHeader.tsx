@@ -34,6 +34,7 @@ export default function NavHeader() {
   const isRankingsActive =
     pathname === '/' ||
     pathname.startsWith('/domain') ||
+    pathname.startsWith('/watchlist') ||
     pathname.startsWith('/trending') ||
     pathname.startsWith('/top-sites') ||
     pathname.startsWith('/category') ||

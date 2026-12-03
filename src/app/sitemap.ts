@@ -154,6 +154,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.92,
     },
     {
+      url: `${baseUrl}/watchlist`,
+      lastModified: now,
+      changeFrequency: 'weekly' as const,
+      priority: 0.88,
+    },
+    {
+      url: `${baseUrl}/verify`,
+      lastModified: now,
+      changeFrequency: 'monthly' as const,
+      priority: 0.82,
+    },
+    {
       url: `${baseUrl}/about`,
       lastModified: now,
       changeFrequency: 'monthly' as const,

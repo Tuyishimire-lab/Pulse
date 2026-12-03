@@ -5,9 +5,11 @@ import Link from 'next/link';
 import NavHeader from '../components/NavHeader';
 import FaviconImage from '../components/ui/FaviconImage';
 import type { Timeframe, TrendingDataset, TrendingSite } from '../../lib/getTrendingData';
+import type { MoveAttributionEvent } from '../../lib/moveAttribution';
 
 interface Props {
   datasets: Record<Timeframe, TrendingDataset>;
+  attributions?: Record<string, MoveAttributionEvent>;
 }
 
 const TIMEFRAMES: { id: Timeframe; label: string; window: string }[] = [
@@ -68,7 +70,13 @@ function RankSparkline({ ranks, isUp }: { ranks: number[]; isUp: boolean }) {
   );
 }
 
-function MoverRow({ site }: { site: TrendingSite }) {
+function MoverRow({
+  site,
+  attribution,
+}: {
+  site: TrendingSite;
+  attribution?: MoveAttributionEvent;
+}) {
   const isUp = site.delta > 0;
   return (
     <div className="p-3.5 rounded-xl border border-white/[0.06] bg-white/[0.015] hover:bg-white/[0.03] hover:border-white/15 transition-all flex items-center gap-3.5">
@@ -85,12 +93,22 @@ function MoverRow({ site }: { site: TrendingSite }) {
       />
 
       <div className="flex-1 min-w-0">
-        <Link
-          href={`/sites/${site.id}`}
-          className="font-bold text-sm text-white hover:text-[#82c8e5] transition-colors truncate block"
-        >
-          {site.name}
-        </Link>
+        <div className="flex items-center gap-2 flex-wrap">
+          <Link
+            href={`/sites/${site.id}`}
+            className="font-bold text-sm text-white hover:text-[#82c8e5] transition-colors truncate"
+          >
+            {site.name}
+          </Link>
+          {attribution && (
+            <span
+              className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#82c8e5]/10 text-[#82c8e5] border border-[#82c8e5]/25"
+              title={attribution.evidenceSummary}
+            >
+              Why: {attribution.categoryTag}
+            </span>
+          )}
+        </div>
         <div className="text-xs text-[#6d8196] mt-0.5 flex items-center gap-2 flex-wrap">
           <span className="tabular-nums">#{site.previousRank} → #{site.currentRank}</span>
           {site.baseline && (
@@ -100,6 +118,11 @@ function MoverRow({ site }: { site: TrendingSite }) {
             </>
           )}
         </div>
+        {attribution && attribution.evidenceSummary && (
+          <p className="text-[11px] text-[#94a3b8] mt-1 mb-0 truncate" title={attribution.evidenceSummary}>
+            {attribution.evidenceSummary}
+          </p>
+        )}
       </div>
 
       <div className="hidden sm:block">
@@ -120,7 +143,7 @@ function MoverRow({ site }: { site: TrendingSite }) {
   );
 }
 
-export default function TrendingPageClient({ datasets }: Props) {
+export default function TrendingPageClient({ datasets, attributions = {} }: Props) {
   const firstAvailable = (['7d', '24h', '30d'] as Timeframe[]).find((t) => datasets[t]?.available) ?? '7d';
   const [timeframe, setTimeframe] = useState<Timeframe>(firstAvailable);
   const [activeTab, setActiveTab] = useState<'all' | 'risers' | 'fallers'>('all');
@@ -389,7 +412,9 @@ export default function TrendingPageClient({ datasets }: Props) {
                     <span className="text-xs text-[#6d8196]">{filteredRisers.length} sites gained rank</span>
                   </div>
                   <div className="space-y-2">
-                    {filteredRisers.map((site) => <MoverRow key={site.id} site={site} />)}
+                    {filteredRisers.map((site) => (
+                      <MoverRow key={site.id} site={site} attribution={attributions[site.id]} />
+                    ))}
                     {filteredRisers.length === 0 && (
                       <div className="p-8 text-center text-xs text-[#6d8196] rounded-xl border border-white/[0.04]">
                         No sites gained rank{selectedCategory !== 'all' || searchQuery ? ' for these filters' : ' in this window'}.
@@ -406,7 +431,9 @@ export default function TrendingPageClient({ datasets }: Props) {
                     <span className="text-xs text-[#6d8196]">{filteredFallers.length} sites lost rank</span>
                   </div>
                   <div className="space-y-2">
-                    {filteredFallers.map((site) => <MoverRow key={site.id} site={site} />)}
+                    {filteredFallers.map((site) => (
+                      <MoverRow key={site.id} site={site} attribution={attributions[site.id]} />
+                    ))}
                     {filteredFallers.length === 0 && (
                       <div className="p-8 text-center text-xs text-[#6d8196] rounded-xl border border-white/[0.04]">
                         No sites lost rank{selectedCategory !== 'all' || searchQuery ? ' for these filters' : ' in this window'}.
