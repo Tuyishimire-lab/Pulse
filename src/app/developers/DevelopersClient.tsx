@@ -57,6 +57,20 @@ const ENDPOINTS: ApiEndpointItem[] = [
     summary: 'Top 20 ranked platforms for any of 115 monitored nations by ISO-2 code or slug.',
   },
   {
+    id: 'domains-directory',
+    method: 'GET',
+    path: '/api/v1/domains',
+    sampleQuery: '/api/v1/domains?page=1&limit=25',
+    summary: 'Search and paginate the Tier-2 Global Top 2,500 Tranco domain index.',
+  },
+  {
+    id: 'domain-audit',
+    method: 'GET',
+    path: '/api/v1/domains/[hostname]',
+    sampleQuery: '/api/v1/domains/mistral.ai',
+    summary: 'Persistent live traffic, AI crawler policy, /llms.txt & edge stack audit for any public domain.',
+  },
+  {
     id: 'openapi',
     method: 'GET',
     path: '/api/v1/openapi.json',

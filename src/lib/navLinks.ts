@@ -47,6 +47,11 @@ export const RANKINGS_DROPDOWN_LINKS: NavDropdownItem[] = [
     label: 'Cohort Benchmark',
     description: 'Compare 2–8 platforms side-by-side',
   },
+  {
+    href: '/domain',
+    label: 'Domain Explorer (2,500+)',
+    description: 'Browse Top 2,500 & audit any domain live',
+  },
 ];
 
 /**
@@ -67,6 +72,7 @@ export function getPrimaryNavLinks(): NavLink[] {
 export function getPlatformLinks(): NavLink[] {
   return [
     { href: '/',                               label: 'Live Dashboard' },
+    { href: '/domain',                         label: 'Domain Explorer' },
     { href: '/top-sites',                      label: 'Top Sites' },
     { href: '/trending',                       label: 'Trending' },
     { href: '/compare',                        label: 'Compare' },

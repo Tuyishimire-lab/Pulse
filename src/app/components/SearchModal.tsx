@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { SITES } from '../data/sites';
 import { COMPARE_PAIRS } from '../compare/data/pairs';
 import { COUNTRIES } from '../top-sites/data/countries';
+import { cleanDomain, isValidPublicHostname } from '../../lib/domainAudit';
 
 interface Props {
   isOpen: boolean;
@@ -78,7 +79,7 @@ export default function SearchModal({ isOpen, onClose }: Props) {
     }
 
     const items: Array<{
-      type: 'site' | 'compare' | 'country';
+      type: 'site' | 'compare' | 'country' | 'audit';
       id: string;
       title: string;
       subtitle: string;
@@ -141,6 +142,19 @@ export default function SearchModal({ isOpen, onClose }: Props) {
         badgeColor: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
       });
     });
+
+    if (isValidPublicHostname(query)) {
+      const cleaned = cleanDomain(query);
+      items.push({
+        type: 'audit',
+        id: cleaned,
+        title: `Audit ${cleaned} live →`,
+        subtitle: 'Inspect traffic estimate, AI crawler policy & Edge CDN stack',
+        url: `/domain/${encodeURIComponent(cleaned)}`,
+        badge: 'Live Audit',
+        badgeColor: 'bg-[#82c8e5]/15 text-[#82c8e5] border-[#82c8e5]/30',
+      });
+    }
 
     return items;
   }, [query]);

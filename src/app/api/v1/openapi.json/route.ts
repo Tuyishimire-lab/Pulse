@@ -90,6 +90,31 @@ export function GET() {
           },
         },
       },
+      '/api/v1/domains': {
+        get: {
+          summary: 'Browse & search Tier-2 Global Top 2,500 Tranco domain directory',
+          parameters: [
+            { name: 'q', in: 'query', schema: { type: 'string', example: 'linear' } },
+            { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1, default: 1 } },
+            { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 25 } },
+            { name: 'flagship_only', in: 'query', schema: { type: 'boolean', default: false } },
+          ],
+          responses: { '200': { description: 'Paginated Top 2,500 domain directory rows' } },
+        },
+      },
+      '/api/v1/domains/{hostname}': {
+        get: {
+          summary: 'Run or retrieve a persistent live audit for any public hostname',
+          parameters: [
+            { name: 'hostname', in: 'path', required: true, schema: { type: 'string', example: 'mistral.ai' } },
+            { name: 'refresh', in: 'query', schema: { type: 'string', enum: ['0', '1'] } },
+          ],
+          responses: {
+            '200': { description: 'Traffic estimate, Tranco/OPR rank, AI crawler policy, /llms.txt & edge stack' },
+            '400': { description: 'Invalid or non-public hostname' },
+          },
+        },
+      },
       '/api/mcp': {
         post: {
           summary: 'Remote Model Context Protocol (MCP) Streamable-HTTP JSON-RPC 2.0 endpoint',

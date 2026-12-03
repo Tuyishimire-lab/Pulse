@@ -1,6 +1,7 @@
 import { MetadataRoute } from 'next';
 import { SITES, CATEGORIES } from './data/sites';
 import { getSites } from '../lib/getSites';
+import { getRecentlyAuditedDomains } from '../lib/auditDomainLive';
 import { COUNTRY_SLUGS } from './top-sites/data/countries';
 import { getAllCompareSlugs } from './compare/data/pairs';
 import { getReportSlugs, parseReportSlug } from './report/data/reportGenerator';
@@ -72,6 +73,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.88,
   }));
 
+  let auditedDomainUrls: MetadataRoute.Sitemap = [];
+  try {
+    const recentAudits = await getRecentlyAuditedDomains(200);
+    auditedDomainUrls = recentAudits.map((d) => ({
+      url: `${baseUrl}/domain/${d.domain}`,
+      lastModified: d.auditedAt ? new Date(d.auditedAt) : now,
+      changeFrequency: 'weekly' as const,
+      priority: 0.65,
+    }));
+  } catch {
+    auditedDomainUrls = [];
+  }
+
   return [
     {
       url: baseUrl,
@@ -134,6 +148,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.85,
     },
     {
+      url: `${baseUrl}/domain`,
+      lastModified: now,
+      changeFrequency: 'daily' as const,
+      priority: 0.92,
+    },
+    {
       url: `${baseUrl}/about`,
       lastModified: now,
       changeFrequency: 'monthly' as const,
@@ -163,5 +183,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...countryUrls,
     ...compareUrls,
     ...siteUrls,
+    ...auditedDomainUrls,
   ];
 }

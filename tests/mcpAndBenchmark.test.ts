@@ -140,7 +140,8 @@ describe('Remote MCP Server JSON-RPC handler (mcpServer.ts)', () => {
       method: 'tools/list',
     });
     const tools = (list.body?.result as { tools: typeof MCP_TOOLS }).tools;
-    assert.equal(tools.length, 6);
+    assert.equal(tools.length, 7);
+    assert.ok(tools.some((t) => t.name === 'audit_domain'));
   });
 
   it('executes get_top_sites and rejects invalid JSON-RPC methods or missing tool params', async () => {
@@ -167,6 +168,14 @@ describe('Remote MCP Server JSON-RPC handler (mcpServer.ts)', () => {
     });
     const structured = (topSites.body?.result as { structuredContent: { sites: { id: string }[] } }).structuredContent;
     assert.equal(structured.sites.length, 3);
+
+    const ssrfReject = await handleMcpJsonRpc({
+      jsonrpc: '2.0',
+      id: 6,
+      method: 'tools/call',
+      params: { name: 'audit_domain', arguments: { domain: '169.254.169.254' } },
+    });
+    assert.equal((ssrfReject.body?.error as { code: number }).code, -32602);
   });
 });
 

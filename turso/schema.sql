@@ -178,3 +178,47 @@ CREATE TABLE IF NOT EXISTS site_edge_stack (
   fetched_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 
+-- 15. Tier 2 Global Top 2,500 Tranco Domain Directory
+CREATE TABLE IF NOT EXISTS global_domains (
+  domain TEXT PRIMARY KEY,
+  tranco_rank INTEGER NOT NULL,
+  estimated_monthly INTEGER NOT NULL,
+  estimated_rate INTEGER NOT NULL,
+  baseline TEXT NOT NULL,
+  catalog_site_id TEXT,
+  list_date TEXT NOT NULL,
+  updated_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+CREATE INDEX IF NOT EXISTS idx_global_domains_rank ON global_domains(tranco_rank ASC);
+
+-- 16. Persistent On-Demand Domain Audit Dossiers (/domain/[hostname])
+CREATE TABLE IF NOT EXISTS domain_profiles (
+  domain TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'web',
+  description TEXT,
+  tranco_rank INTEGER,
+  opr_rank INTEGER,
+  page_rank_score REAL,
+  estimated_monthly INTEGER NOT NULL,
+  estimated_rate INTEGER NOT NULL,
+  baseline TEXT NOT NULL,
+  is_unranked INTEGER NOT NULL DEFAULT 0,
+  cdn_provider TEXT NOT NULL DEFAULT 'Unknown',
+  server_header TEXT,
+  http3_supported INTEGER NOT NULL DEFAULT 0,
+  hsts_enabled INTEGER NOT NULL DEFAULT 0,
+  ttfb_probe_ms INTEGER,
+  robots_status INTEGER,
+  llms_txt_present INTEGER NOT NULL DEFAULT 0,
+  llms_full_present INTEGER NOT NULL DEFAULT 0,
+  ai_openness_score INTEGER NOT NULL DEFAULT 0,
+  policy_tier TEXT NOT NULL DEFAULT 'Unknown',
+  bot_rules TEXT NOT NULL DEFAULT '{}',
+  color TEXT NOT NULL DEFAULT '#82c8e5',
+  logo TEXT NOT NULL DEFAULT '',
+  audit_count INTEGER NOT NULL DEFAULT 1,
+  audited_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+CREATE INDEX IF NOT EXISTS idx_domain_profiles_audited_at ON domain_profiles(audited_at DESC);
+

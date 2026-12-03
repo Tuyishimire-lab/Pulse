@@ -7,6 +7,8 @@ import {
   type CohortSiteItem,
 } from './benchmarkCohort';
 import { getAiPolicyIndex } from './getAiPolicyIndex';
+import { getOrAuditDomainProfile } from './auditDomainLive';
+import { cleanDomain, isValidPublicHostname } from './domainAudit';
 import { getSiteCountryRankings, resolveCountrySites } from './getCountrySites';
 import { getBatchSiteEnrichment, getSiteEnrichment } from './getSiteEnrichment';
 import { getSites } from './getSites';
@@ -137,6 +139,25 @@ export const MCP_TOOLS: McpToolDefinition[] = [
         },
       },
       required: ['country'],
+    },
+  },
+  {
+    name: 'audit_domain',
+    description:
+      'Run or retrieve a persistent multi-signal audit for any public domain worldwide (Tranco/OpenPageRank rank, Zipf traffic estimate, live RFC 9309 robots.txt AI bot policy, /llms.txt check, and Edge CDN/HTTP/3 stack).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        domain: {
+          type: 'string',
+          description: 'Public domain or URL to audit (e.g. "linear.app", "mistral.ai", "bbc.co.uk")',
+        },
+        refresh: {
+          type: 'boolean',
+          description: 'When true, bypass the 24h audit cache and re-probe live endpoints.',
+        },
+      },
+      required: ['domain'],
     },
   },
 ];
@@ -419,6 +440,30 @@ async function executeTool(
               : null;
           })
           .filter(Boolean),
+      };
+    }
+
+    case 'audit_domain': {
+      const rawDomain = typeof args.domain === 'string' ? args.domain.trim() : '';
+      if (!rawDomain) {
+        throw new InvalidParamsError('Missing required string argument: domain');
+      }
+      if (!isValidPublicHostname(rawDomain)) {
+        throw new InvalidParamsError(`Invalid or non-public domain hostname: '${rawDomain}'`);
+      }
+
+      const cleaned = cleanDomain(rawDomain);
+      const profile = await getOrAuditDomainProfile(cleaned, {
+        forceRefresh: args.refresh === true,
+      });
+
+      if (!profile) {
+        throw new InvalidParamsError(`Unable to audit domain: '${cleaned}'`);
+      }
+
+      return {
+        profileUrl: `https://www.pulstraffic.com/domain/${profile.domain}`,
+        profile,
       };
     }
 

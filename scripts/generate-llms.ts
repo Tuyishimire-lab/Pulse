@@ -1,16 +1,18 @@
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import { SITES, CATEGORIES } from '../src/app/data/sites';
 
-const root = path.resolve(__dirname, '..');
+const currentDir = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(currentDir, '..');
 
 const header = `# Pulse - Comprehensive Platform Documentation
 
 > The transparent, model-driven index of global web traffic, visitor velocities, and digital platform momentum.
 
 Website: https://www.pulstraffic.com
-Version: Pulse Traffic Index (PTI v1.2)
-Monitored Catalog: ${SITES.length} Top Global Web Domains
+Version: Pulse Traffic Index (PTI v2.1)
+Monitored Catalog: ${SITES.length} Flagship Platforms + Top 2,500 Tranco Tier-2 Global Index
 
 ---
 
@@ -68,9 +70,11 @@ ${SITES.map(s => `| ${s.rank} | ${s.name} | ${s.url} | ${s.category} | ${s.basel
 - Endpoint: GET https://www.pulstraffic.com/api/outages
 - Response: Active and resolved internet service disruptions, affected ASNs, and incident severity.
 
-### Domain Traffic Estimator
-- Endpoint: POST https://www.pulstraffic.com/api/estimate-domain
-- Response: Algorithmic traffic projection for arbitrary custom web domains using Open PageRank and category regression.
+### Domain Traffic Estimator & Global Top 2,500 Explorer
+- Web Explorer: https://www.pulstraffic.com/domain
+- Shareable On-Demand Audit Dossiers: https://www.pulstraffic.com/domain/{hostname}
+- Endpoints: GET https://www.pulstraffic.com/api/v1/domains and GET https://www.pulstraffic.com/api/v1/domains/{hostname} (legacy alias: GET /api/estimate-domain?url={domain})
+- Response: Persistent traffic estimate, Tranco/OpenPageRank rank anchor, live RFC 9309 robots.txt AI crawler policy, /llms.txt check, and edge CDN stack.
 
 ### AI Crawler Policy & Edge Stack Index
 - Web Observatory: https://www.pulstraffic.com/ai-index
@@ -81,7 +85,8 @@ ${SITES.map(s => `| ${s.rank} | ${s.name} | ${s.url} | ${s.category} | ${s.basel
 - Developer Hub: https://www.pulstraffic.com/developers
 - OpenAPI 3.1 Spec: https://www.pulstraffic.com/api/v1/openapi.json
 - Remote MCP Endpoint (Streamable HTTP): https://www.pulstraffic.com/api/mcp
-- Versioned Endpoints: /api/v1/sites, /api/v1/sites/{id}, /api/v1/benchmark?sites=..., /api/v1/ai-index, /api/v1/trending, /api/v1/countries/{code}
+- Versioned Endpoints: /api/v1/sites, /api/v1/sites/{id}, /api/v1/domains, /api/v1/domains/{hostname}, /api/v1/benchmark?sites=..., /api/v1/ai-index, /api/v1/trending, /api/v1/countries/{code}
+- MCP Tools (7): get_top_sites, get_site_profile, benchmark_cohort, get_ai_crawler_index, get_trending_movers, get_country_top_sites, audit_domain
 - Shareable Cohort Benchmarks: https://www.pulstraffic.com/benchmark?sites=chatgpt,claude,gemini,perplexity
 
 ### Search Engine Sitemap
