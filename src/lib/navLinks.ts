@@ -3,24 +3,66 @@ import { getCurrentWeekSlug } from './weekSlug';
 /**
  * Single source of truth for all site navigation links.
  *
- * Both NavHeader (top bar) and Footer (Platform column) import from here so
- * adding, removing, or reordering a link only requires changing this file.
- *
- * Order matters for the NavHeader tab bar; Footer can subset or reorder as needed.
+ * NavHeader uses `RANKINGS_DROPDOWN_LINKS` + `getPrimaryNavLinks()` on desktop
+ * to keep the top bar focused and uncluttered, while Footer and the mobile drawer
+ * render the full flat `getPlatformLinks()` list.
  */
 export interface NavLink {
   href: string;
   label: string;
 }
 
+export interface NavDropdownItem extends NavLink {
+  description: string;
+}
+
+export const RANKINGS_DROPDOWN_LINKS: NavDropdownItem[] = [
+  {
+    href: '/',
+    label: 'Live Dashboard',
+    description: 'Global Top 200 real-time traffic index',
+  },
+  {
+    href: '/trending',
+    label: 'Trending Movers',
+    description: 'Biggest 24h, 7d & 30d rank shifts',
+  },
+  {
+    href: '/top-sites',
+    label: 'Top Sites by Country',
+    description: 'Local leaderboards across 115 nations',
+  },
+  {
+    href: '/category/ai',
+    label: 'Categories',
+    description: 'Sector & industry traffic share',
+  },
+  {
+    href: '/map',
+    label: 'Traffic Map',
+    description: 'Interactive global traffic choropleth',
+  },
+];
+
 /**
- * Primary platform nav - shown in the NavHeader tab bar and the Footer
- * "Platform" column. Keep this list in the same order you want the tabs.
+ * Primary desktop nav tabs shown alongside the `Rankings ▾` dropdown.
+ */
+export function getPrimaryNavLinks(): NavLink[] {
+  return [
+    { href: '/compare',                        label: 'Compare' },
+    { href: '/ai-index',                       label: 'AI Index' },
+    { href: '/status',                         label: 'Live Status' },
+    { href: '/report/' + getCurrentWeekSlug(), label: 'Weekly Report' },
+  ];
+}
+
+/**
+ * Full flat platform nav - used in Footer "Platform" column and NavHeader mobile menu.
  */
 export function getPlatformLinks(): NavLink[] {
   return [
     { href: '/',                               label: 'Live Dashboard' },
-    { href: '/top-sites',                     label: 'Top Sites' },
+    { href: '/top-sites',                      label: 'Top Sites' },
     { href: '/trending',                       label: 'Trending' },
     { href: '/compare',                        label: 'Compare' },
     { href: '/category/ai',                    label: 'Categories' },
