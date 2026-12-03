@@ -1235,7 +1235,7 @@ export default function SitePageClient({
 
       {/* Social Share & Embed Widget Section */}
       {site && (
-        <section className="w-full max-w-[800px] px-6 mt-6">
+        <section className="relative z-10 w-full max-w-[800px] px-6 mt-6">
           <div className="p-4 rounded-2xl border border-white/10 bg-white/[0.02] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
               <h3 className="text-xs font-bold text-white uppercase tracking-wider mb-0.5">
@@ -1258,7 +1258,7 @@ export default function SitePageClient({
 
       {/* ── Head-to-Head Traffic Battles ────────────────────────────────── */}
       {site && comparePills.length > 0 && (
-        <section className="w-full max-w-[800px] px-6 mt-6 mb-2">
+        <section className="relative z-10 w-full max-w-[800px] px-6 mt-6 mb-2">
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-xs font-bold text-[#82c8e5] uppercase tracking-wider m-0">
               Head-to-Head Traffic Battles: {site.name} vs Rivals

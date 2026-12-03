@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { SITE_COUNT } from '../data/siteCount';
 import { getPlatformLinks, RESOURCE_LINKS } from '../../lib/navLinks';
 
 // Featured countries shown in the footer - covers major traffic regions.
@@ -39,7 +40,7 @@ export default function Footer() {
               <span className="footer-logo-text">Pulse</span>
             </Link>
             <p className="footer-tagline">
-              The transparent, model-driven index of global web traffic. Visualizing the top 137+ most visited websites with statistical estimates.
+              The transparent, model-driven index of global web traffic. Visualizing the top {SITE_COUNT} flagship platforms and 2,500+ global domains with statistical estimates.
             </p>
             <p className="footer-source">
               Powered by the Pulse Traffic Index (PTI): Cloudflare Radar DNS telemetry, Tranco rankings, Open PageRank, and Groq AI momentum signals.
