@@ -120,8 +120,8 @@ export default function RootLayout({
             `,
           }}
         />
-        {/* OmniRoute Tag - AI Crawler Detection (native tag required for server-rendered HTML detection) */}
-        <script async src="https://omni-route-rho.vercel.app/api/v1/track.js?site=www.pulstraffic.com"></script>
+        {/* Server-side AI crawler telemetry runs via src/proxy.ts */}
+
       </head>
       <body className="min-h-full flex flex-col" suppressHydrationWarning>
         <script

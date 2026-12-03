@@ -276,7 +276,7 @@ export default function DomainHubClient({
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#6d8196] block">
                 Probe Vectors
               </span>
-              <div className="text-xl sm:text-2xl font-black text-white mt-1 truncate">
+              <div className="text-base sm:text-lg font-black text-white mt-1.5 leading-snug">
                 Traffic · AI · CDN
               </div>
               <span className="text-[11px] text-[#94a3b8] mt-0.5 block truncate">
