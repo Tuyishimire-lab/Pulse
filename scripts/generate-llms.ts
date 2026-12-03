@@ -72,6 +72,11 @@ ${SITES.map(s => `| ${s.rank} | ${s.name} | ${s.url} | ${s.category} | ${s.basel
 - Endpoint: POST https://www.pulstraffic.com/api/estimate-domain
 - Response: Algorithmic traffic projection for arbitrary custom web domains using Open PageRank and category regression.
 
+### AI Crawler Policy & Edge Stack Index
+- Web Observatory: https://www.pulstraffic.com/ai-index
+- API Endpoint: GET https://www.pulstraffic.com/api/ai-index
+- Response: Daily RFC 9309 robots.txt allow/block breakdown across 9 AI crawlers (GPTBot, OAI-SearchBot, ClaudeBot, PerplexityBot, Google-Extended, Meta-ExternalAgent, Applebot-Extended, CCBot, Amazonbot), /llms.txt adoption, changelog diffs, and CDN/HTTP/3/IPv6 edge stack fingerprints.
+
 ### Search Engine Sitemap
 - Location: https://www.pulstraffic.com/sitemap.xml
 - Index: 700+ canonical routes covering site profiles, comparisons, country hubs, and weekly intelligence reports.

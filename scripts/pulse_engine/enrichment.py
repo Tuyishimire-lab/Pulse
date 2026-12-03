@@ -11,6 +11,8 @@ Each enrichment is independent and fault-tolerant.
 A failure in one does not block the others.
 """
 
+import argparse
+import asyncio
 import json
 import os
 import sys
@@ -23,7 +25,10 @@ import httpx
 root_dir = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(root_dir))
 
+from scripts.pulse_engine.ai_policy_scanner import diff_policy, scan_all_ai_policies
 from scripts.pulse_engine.config import TURSO_AUTH_TOKEN, TURSO_DATABASE_URL
+from scripts.pulse_engine.edge_fingerprint import scan_all_edge_stacks
+from scripts.pulse_engine.static_baselines import SITE_META
 from scripts.pulse_engine.turso_client import TursoClient
 
 # ---------------------------------------------------------------------------
@@ -610,9 +615,11 @@ def compute_security_grade(ssl_grade: str | None, obs_grade: str | None) -> str:
 # ---------------------------------------------------------------------------
 # Main Pipeline
 # ---------------------------------------------------------------------------
-def run_enrichment():
+def run_enrichment(only_passes: set[str] | None = None, dry_run: bool = False):
+    active_passes = only_passes or {"crux", "wiki", "security", "ai-policy", "edge"}
     print("=" * 70)
-    print(f"  Site Enrichment Pipeline v1.1 -- {datetime.now(timezone.utc).isoformat()}")
+    print(f"  Site Enrichment Pipeline v1.2 -- {datetime.now(timezone.utc).isoformat()}")
+    print(f"  Active passes: {', '.join(sorted(active_passes))}{' (DRY RUN)' if dry_run else ''}")
     print("=" * 70)
 
     if not TURSO_DATABASE_URL or not TURSO_AUTH_TOKEN:
@@ -621,17 +628,28 @@ def run_enrichment():
 
     db = TursoClient(TURSO_DATABASE_URL, TURSO_AUTH_TOKEN)
 
-    # Fetch ALL site IDs from Turso (not just STATIC_BASELINES)
-    sites_rows = db.execute("SELECT id FROM sites")
+    # Fetch ALL site IDs, names, and canonical URLs from Turso
+    sites_rows = db.execute("SELECT id, name, url FROM sites ORDER BY rank ASC")
     site_ids = [row["id"] for row in sites_rows]
     if not site_ids:
         print("[WARN] No sites found in Turso. Aborting.")
         return
+    catalog_sites = [
+        {
+            "id": row["id"],
+            "name": row.get("name") or SITE_META.get(row["id"], {}).get("name", row["id"]),
+            "url": row.get("url") or SITE_META.get(row["id"], {}).get("url") or get_origin(row["id"]),
+        }
+        for row in sites_rows
+    ]
     print(f"\n  Processing {len(site_ids)} sites...\n")
 
     crux_results = {}
     wiki_results = {}
     security_results = {}
+    ai_policy_results = {}
+    ai_policy_changes = []
+    edge_results = {}
 
     with httpx.Client(
         headers={"User-Agent": "PulseTraffic-Enrichment/1.0 (https://pulstraffic.com)"},
@@ -639,8 +657,8 @@ def run_enrichment():
     ) as client:
 
         # -- Pass 1: CrUX --
-        if CRUX_API_KEY:
-            print("-- 1/3: Google CrUX (Core Web Vitals) --")
+        if "crux" in active_passes and CRUX_API_KEY:
+            print("-- 1/5: Google CrUX (Core Web Vitals) --")
             batch_count = 0
             for i, sid in enumerate(site_ids):
                 origin = get_origin(sid)
@@ -662,52 +680,87 @@ def run_enrichment():
                     time.sleep(0.3)  # ~3 req/s within batch
 
             print(f"  CrUX: {len(crux_results)}/{len(site_ids)} sites have data\n")
-        else:
-            print("-- 1/3: CrUX SKIPPED (no GOOGLE_CRUX_API_KEY) --\n")
+        elif "crux" in active_passes:
+            print("-- 1/5: CrUX SKIPPED (no GOOGLE_CRUX_API_KEY) --\n")
 
         # -- Pass 2: Wikipedia --
-        print("-- 2/3: Wikipedia Pageviews --")
-        for sid in site_ids:
-            article = WIKI_ARTICLE_MAP.get(sid)
-            if not article:
-                continue
-            result = fetch_wiki_views(client, article)
-            if result:
-                wiki_results[sid] = {**result, "article_title": article}
-                print(f"  [OK] {sid:20s}  avg: {result['monthly_avg']:,}/day  trend: {result['trend_pct']:+.1f}%")
-            else:
-                print(f"  [--] {sid:20s}  (no Wikipedia article)")
-            time.sleep(0.1)
+        if "wiki" in active_passes:
+            print("-- 2/5: Wikipedia Pageviews --")
+            for sid in site_ids:
+                article = WIKI_ARTICLE_MAP.get(sid)
+                if not article:
+                    continue
+                result = fetch_wiki_views(client, article)
+                if result:
+                    wiki_results[sid] = {**result, "article_title": article}
+                    print(f"  [OK] {sid:20s}  avg: {result['monthly_avg']:,}/day  trend: {result['trend_pct']:+.1f}%")
+                else:
+                    print(f"  [--] {sid:20s}  (no Wikipedia article)")
+                time.sleep(0.1)
 
-        print(f"  Wiki: {len(wiki_results)}/{len(site_ids)} sites have data\n")
+            print(f"  Wiki: {len(wiki_results)}/{len(site_ids)} sites have data\n")
 
         # -- Pass 3: Security --
-        print("-- 3/3: Security (SSL Labs + Mozilla Observatory) --")
-        for sid in site_ids:
-            origin = get_origin(sid)
-            domain = origin.replace("https://", "").replace("http://", "").rstrip("/")
+        if "security" in active_passes:
+            print("-- 3/5: Security (SSL Labs + Mozilla Observatory) --")
+            for sid in site_ids:
+                origin = get_origin(sid)
+                domain = origin.replace("https://", "").replace("http://", "").rstrip("/")
 
-            ssl_data = fetch_ssl_grade(client, domain)
-            time.sleep(1)  # SSL Labs courtesy delay
+                ssl_data = fetch_ssl_grade(client, domain)
+                time.sleep(1)  # SSL Labs courtesy delay
 
-            obs_data = fetch_observatory(client, domain)
-            time.sleep(1)  # Observatory courtesy delay
+                obs_data = fetch_observatory(client, domain)
+                time.sleep(1)  # Observatory courtesy delay
 
-            if ssl_data or obs_data:
-                combined = {}
-                if ssl_data:
-                    combined.update(ssl_data)
-                if obs_data:
-                    combined.update(obs_data)
-                combined["security_grade"] = compute_security_grade(
-                    combined.get("ssl_grade"), combined.get("obs_grade")
-                )
-                security_results[sid] = combined
-                print(f"  [OK] {sid:20s}  SSL: {combined.get('ssl_grade', '?')}  Obs: {combined.get('obs_grade', '?')}  Combined: {combined['security_grade']}")
-            else:
-                print(f"  [--] {sid:20s}  (no security data)")
+                if ssl_data or obs_data:
+                    combined = {}
+                    if ssl_data:
+                        combined.update(ssl_data)
+                    if obs_data:
+                        combined.update(obs_data)
+                    combined["security_grade"] = compute_security_grade(
+                        combined.get("ssl_grade"), combined.get("obs_grade")
+                    )
+                    security_results[sid] = combined
+                    print(f"  [OK] {sid:20s}  SSL: {combined.get('ssl_grade', '?')}  Obs: {combined.get('obs_grade', '?')}  Combined: {combined['security_grade']}")
+                else:
+                    print(f"  [--] {sid:20s}  (no security data)")
 
-        print(f"  Security: {len(security_results)}/{len(site_ids)} sites have data\n")
+            print(f"  Security: {len(security_results)}/{len(site_ids)} sites have data\n")
+
+    # -- Pass 4: AI Crawler Policy & llms.txt --
+    if "ai-policy" in active_passes:
+        print("-- 4/5: AI Crawler Policy & llms.txt --")
+        existing_policy_rows = {
+            r["site_id"]: r
+            for r in db.execute(
+                "SELECT site_id, policy_tier, bot_rules, llms_txt_present, llms_full_present, rules_hash FROM site_ai_policy"
+            )
+        }
+        ai_policy_results = asyncio.run(scan_all_ai_policies(catalog_sites))
+        site_name_map = {s["id"]: s["name"] for s in catalog_sites}
+        for sid, rec in ai_policy_results.items():
+            ai_policy_changes.extend(
+                diff_policy(sid, site_name_map.get(sid, sid), existing_policy_rows.get(sid), rec)
+            )
+        known_count = sum(1 for r in ai_policy_results.values() if r["policy_tier"] != "Unknown")
+        llms_count = sum(1 for r in ai_policy_results.values() if r["llms_txt_present"])
+        print(
+            f"  AI Policy: {known_count}/{len(ai_policy_results)} resolved "
+            f"| llms.txt: {llms_count} | policy diffs: {len(ai_policy_changes)}\n"
+        )
+
+    # -- Pass 5: Edge / CDN Stack Fingerprinting --
+    if "edge" in active_passes:
+        print("-- 5/5: Edge / CDN Stack Fingerprinting --")
+        edge_results = asyncio.run(scan_all_edge_stacks(catalog_sites))
+        resolved_edge = sum(1 for r in edge_results.values() if r["cdn_provider"] != "Unknown")
+        print(f"  Edge Stack: {resolved_edge}/{len(edge_results)} resolved\n")
+
+    if dry_run:
+        print("[DRY RUN] Skipping Turso writes.")
+        return
 
     # -- Write to Turso --
     now = datetime.now(timezone.utc).isoformat()
@@ -810,15 +863,128 @@ def run_enrichment():
         except Exception as e:
             print(f"  [FAIL] Security batch write failed: {e}")
 
+    # AI Policy upserts
+    if ai_policy_results:
+        print("Writing AI Policy data to Turso...")
+        stmts = []
+        for sid, data in ai_policy_results.items():
+            stmts.append((
+                """INSERT INTO site_ai_policy (
+                     site_id, robots_status, robots_url, llms_txt_present, llms_txt_url,
+                     llms_full_present, ai_openness_score, policy_tier, bot_rules, rules_hash, fetched_at
+                   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(site_id) DO UPDATE SET
+                     robots_status = excluded.robots_status,
+                     robots_url = excluded.robots_url,
+                     llms_txt_present = excluded.llms_txt_present,
+                     llms_txt_url = excluded.llms_txt_url,
+                     llms_full_present = excluded.llms_full_present,
+                     ai_openness_score = excluded.ai_openness_score,
+                     policy_tier = excluded.policy_tier,
+                     bot_rules = excluded.bot_rules,
+                     rules_hash = excluded.rules_hash,
+                     fetched_at = excluded.fetched_at""",
+                [
+                    sid,
+                    data.get("robots_status"),
+                    data.get("robots_url"),
+                    data.get("llms_txt_present", 0),
+                    data.get("llms_txt_url"),
+                    data.get("llms_full_present", 0),
+                    data.get("ai_openness_score", 0),
+                    data.get("policy_tier", "Unknown"),
+                    json.dumps(data.get("bot_rules", {})),
+                    data.get("rules_hash"),
+                    now,
+                ],
+            ))
+        try:
+            db.batch(stmts, chunk_size=100)
+        except Exception as e:
+            print(f"  [FAIL] AI Policy batch write failed: {e}")
+
+    if ai_policy_changes:
+        print(f"Writing {len(ai_policy_changes)} AI Policy diffs to Turso...")
+        change_stmts = [
+            (
+                """INSERT INTO site_ai_policy_changes (
+                     site_id, changed_at, target, previous_status, new_status, summary
+                   ) VALUES (?, ?, ?, ?, ?, ?)""",
+                [
+                    ch["site_id"],
+                    now,
+                    ch["target"],
+                    ch["previous_status"],
+                    ch["new_status"],
+                    ch["summary"],
+                ],
+            )
+            for ch in ai_policy_changes
+        ]
+        try:
+            db.batch(change_stmts, chunk_size=100)
+        except Exception as e:
+            print(f"  [FAIL] AI Policy changes batch write failed: {e}")
+
+    # Edge Stack upserts
+    if edge_results:
+        print("Writing Edge Stack data to Turso...")
+        stmts = []
+        for sid, data in edge_results.items():
+            stmts.append((
+                """INSERT INTO site_edge_stack (
+                     site_id, cdn_provider, server_header, http3_supported, hsts_enabled,
+                     ipv6_supported, ttfb_probe_ms, fetched_at
+                   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(site_id) DO UPDATE SET
+                     cdn_provider = excluded.cdn_provider,
+                     server_header = excluded.server_header,
+                     http3_supported = excluded.http3_supported,
+                     hsts_enabled = excluded.hsts_enabled,
+                     ipv6_supported = excluded.ipv6_supported,
+                     ttfb_probe_ms = excluded.ttfb_probe_ms,
+                     fetched_at = excluded.fetched_at""",
+                [
+                    sid,
+                    data.get("cdn_provider", "Unknown"),
+                    data.get("server_header"),
+                    data.get("http3_supported", 0),
+                    data.get("hsts_enabled", 0),
+                    data.get("ipv6_supported", 0),
+                    data.get("ttfb_probe_ms"),
+                    now,
+                ],
+            ))
+        try:
+            db.batch(stmts, chunk_size=100)
+        except Exception as e:
+            print(f"  [FAIL] Edge Stack batch write failed: {e}")
+
     # -- Summary --
     print("\n" + "=" * 70)
     print(f"  Enrichment complete at {datetime.now(timezone.utc).isoformat()}")
-    print(f"  CrUX:     {len(crux_results):3d} sites")
-    print(f"  Wiki:     {len(wiki_results):3d} sites")
-    print(f"  Security: {len(security_results):3d} sites")
+    print(f"  CrUX:      {len(crux_results):3d} sites")
+    print(f"  Wiki:      {len(wiki_results):3d} sites")
+    print(f"  Security:  {len(security_results):3d} sites")
+    print(f"  AI Policy: {len(ai_policy_results):3d} sites ({len(ai_policy_changes)} diffs)")
+    print(f"  Edge:      {len(edge_results):3d} sites")
     print("=" * 70)
 
 
 if __name__ == "__main__":
-    run_enrichment()
+    parser = argparse.ArgumentParser(description="Pulse Site Enrichment Pipeline")
+    parser.add_argument(
+        "--only",
+        type=str,
+        default="",
+        help="Comma-separated passes to run: crux,wiki,security,ai-policy,edge",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Scan without writing to Turso",
+    )
+    args = parser.parse_args()
+    passes = {p.strip().lower() for p in args.only.split(",") if p.strip()} if args.only else None
+    run_enrichment(only_passes=passes, dry_run=args.dry_run)
 

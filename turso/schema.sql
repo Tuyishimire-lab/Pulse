@@ -139,3 +139,42 @@ CREATE TABLE IF NOT EXISTS newsletter_subscribers (
 );
 CREATE INDEX IF NOT EXISTS idx_newsletter_status_created ON newsletter_subscribers(status, created_at ASC);
 
+-- 12. AI Crawler Policy & llms.txt Observatory
+CREATE TABLE IF NOT EXISTS site_ai_policy (
+  site_id TEXT PRIMARY KEY REFERENCES sites(id) ON DELETE CASCADE,
+  robots_status INTEGER,
+  robots_url TEXT,
+  llms_txt_present INTEGER NOT NULL DEFAULT 0,
+  llms_txt_url TEXT,
+  llms_full_present INTEGER NOT NULL DEFAULT 0,
+  ai_openness_score INTEGER NOT NULL DEFAULT 0,
+  policy_tier TEXT NOT NULL DEFAULT 'Unknown',
+  bot_rules TEXT NOT NULL DEFAULT '{}',
+  rules_hash TEXT,
+  fetched_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+
+-- 13. AI Crawler Policy Changelog (Diff Audit Trail)
+CREATE TABLE IF NOT EXISTS site_ai_policy_changes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  site_id TEXT NOT NULL REFERENCES sites(id) ON DELETE CASCADE,
+  changed_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  target TEXT NOT NULL,
+  previous_status TEXT NOT NULL,
+  new_status TEXT NOT NULL,
+  summary TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_ai_policy_changes_changed_at ON site_ai_policy_changes(changed_at DESC);
+
+-- 14. Edge / CDN & Protocol Stack Fingerprinting
+CREATE TABLE IF NOT EXISTS site_edge_stack (
+  site_id TEXT PRIMARY KEY REFERENCES sites(id) ON DELETE CASCADE,
+  cdn_provider TEXT NOT NULL DEFAULT 'Unknown',
+  server_header TEXT,
+  http3_supported INTEGER NOT NULL DEFAULT 0,
+  hsts_enabled INTEGER NOT NULL DEFAULT 0,
+  ipv6_supported INTEGER NOT NULL DEFAULT 0,
+  ttfb_probe_ms INTEGER,
+  fetched_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+

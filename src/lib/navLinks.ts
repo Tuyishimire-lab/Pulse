@@ -26,6 +26,7 @@ export function getPlatformLinks(): NavLink[] {
     { href: '/category/ai',                    label: 'Categories' },
     { href: '/map',                            label: 'Traffic Map' },
     { href: '/status',                         label: 'Live Status' },
+    { href: '/ai-index',                       label: 'AI Index' },
     { href: '/report/' + getCurrentWeekSlug(), label: 'Weekly Report' },
   ];
 }

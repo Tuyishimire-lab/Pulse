@@ -92,6 +92,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.94,
     },
     {
+      url: `${baseUrl}/ai-index`,
+      lastModified: now,
+      changeFrequency: 'daily' as const,
+      priority: 0.95,
+    },
+    {
       url: `${baseUrl}/report`,
       lastModified: now,
       changeFrequency: 'weekly' as const,

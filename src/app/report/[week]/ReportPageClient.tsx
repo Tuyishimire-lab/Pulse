@@ -296,6 +296,62 @@ export default function ReportPageClient({ report, prevSlug, nextSlug }: Props) 
               <div className="text-sm font-semibold text-[#82c8e5] mb-1.5">{report.regionalSpotlight.keyDriver}</div>
               <p className="text-xs text-[#94a3b8] leading-relaxed">{report.regionalSpotlight.detail}</p>
             </section>
+
+            {/* Open Web AI Access & Edge Infrastructure */}
+            {report.aiAccessSummary && (
+              <section className="rounded-2xl border border-white/[0.08] bg-[#0c1220] p-6" aria-label="AI Crawler Policy & Edge Stack">
+                <div className="flex items-center justify-between gap-4 mb-3 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-extrabold text-[#82c8e5] bg-[#82c8e5]/10 border border-[#82c8e5]/20 px-2.5 py-0.5 rounded-full uppercase tracking-wider font-mono">
+                      AI Crawler Observatory
+                    </span>
+                    <h2 className="text-base font-bold text-white font-outfit">Open Web AI Access &amp; Edge Infrastructure</h2>
+                  </div>
+                  <Link href="/ai-index" className="text-xs font-mono font-bold text-[#82c8e5] hover:underline">
+                    Full {SITE_COUNT}-Site AI Index →
+                  </Link>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-3">
+                  <div className="p-3 rounded-xl bg-white/[0.02] border border-white/[0.05]">
+                    <div className="text-[10px] font-mono uppercase text-[#8ea1b4]">Training Block Rate</div>
+                    <div className="text-lg font-extrabold font-mono text-rose-300 mt-0.5">
+                      {report.aiAccessSummary.trainingBlockRatePct.toFixed(1)}%
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-xl bg-white/[0.02] border border-white/[0.05]">
+                    <div className="text-[10px] font-mono uppercase text-[#8ea1b4]">Search Bot Allow</div>
+                    <div className="text-lg font-extrabold font-mono text-emerald-300 mt-0.5">
+                      {report.aiAccessSummary.searchAllowRatePct.toFixed(1)}%
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-xl bg-white/[0.02] border border-white/[0.05]">
+                    <div className="text-[10px] font-mono uppercase text-[#8ea1b4]">/llms.txt Adoption</div>
+                    <div className="text-lg font-extrabold font-mono text-white mt-0.5">
+                      {report.aiAccessSummary.llmsTxtCount} ({report.aiAccessSummary.llmsTxtAdoptionPct.toFixed(1)}%)
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-xl bg-white/[0.02] border border-white/[0.05]">
+                    <div className="text-[10px] font-mono uppercase text-[#8ea1b4]">Leading Edge CDN</div>
+                    <div className="text-sm font-bold text-white truncate mt-1">
+                      {report.aiAccessSummary.topCdn
+                        ? `${report.aiAccessSummary.topCdn.provider} (${report.aiAccessSummary.topCdn.sharePct.toFixed(0)}%)`
+                        : '—'}
+                    </div>
+                  </div>
+                </div>
+
+                <p className="text-xs text-[#94a3b8] leading-relaxed">
+                  Audited across {report.aiAccessSummary.knownPolicyCount} resolved robots.txt policies.
+                  {report.aiAccessSummary.topBlockedBot
+                    ? ` Most restricted crawler: ${report.aiAccessSummary.topBlockedBot.name} (${report.aiAccessSummary.topBlockedBot.blockRatePct.toFixed(1)}% blocked).`
+                    : ''}
+                  {report.aiAccessSummary.recentChangesCount > 0
+                    ? ` ${report.aiAccessSummary.recentChangesCount} policy changes logged.`
+                    : ''}
+                </p>
+              </section>
+            )}
           </div>
 
           {/* Executive Sticky Sidebar (32% width on desktop) */}

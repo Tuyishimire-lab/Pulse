@@ -243,6 +243,17 @@ export interface ReportArchiveItem {
   isLive: boolean;
 }
 
+export interface AiAccessReportSummary {
+  knownPolicyCount: number;
+  trainingBlockRatePct: number;
+  searchAllowRatePct: number;
+  llmsTxtCount: number;
+  llmsTxtAdoptionPct: number;
+  topBlockedBot: { name: string; blockRatePct: number } | null;
+  topCdn: { provider: string; sharePct: number } | null;
+  recentChangesCount: number;
+}
+
 export interface WeeklyReport {
   weekNumber: number;
   year: number;
@@ -280,6 +291,7 @@ export interface WeeklyReport {
   sovereignTelemetry?: SovereignTelemetrySummary;
   webVitalsTelemetry?: WebVitalsTelemetrySummary;
   wikiMindshare?: WikiMindshareSummary;
+  aiAccessSummary?: AiAccessReportSummary | null;
 }
 
 export interface WeeklySnapshot {

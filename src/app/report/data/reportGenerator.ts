@@ -9,6 +9,7 @@
  */
 
 import { cache } from 'react';
+import { getAiPolicyIndex } from '../../../lib/getAiPolicyIndex';
 import { getSites } from '../../../lib/getSites';
 import {
   executeWithTimeout,
@@ -65,6 +66,7 @@ import {
 } from './types';
 
 export type {
+  AiAccessReportSummary,
   AiSearchConvergence,
   BreakoutPlatform,
   ConfidenceBand,
@@ -156,13 +158,14 @@ const generateWeeklyReportCached = cache(async (canonicalSlug: string): Promise<
   const monday = parsed || getMonday(new Date());
   const { week, year } = getISOWeek(monday);
 
-  // Batched multi-horizon query and all 5 telemetry fetches protected by 2500ms timeout guard
-  const [snapshots, recentSnapshots, countryRankings, webVitalsData, wikiViewsData] = await Promise.all([
+  // Batched multi-horizon query and all telemetry fetches protected by 2500ms timeout guard
+  const [snapshots, recentSnapshots, countryRankings, webVitalsData, wikiViewsData, aiPolicyIndex] = await Promise.all([
     fetchMultiHorizonSnapshots(canonicalSlug),
     fetchRecentSnapshots(8),
     fetchSovereignCountryRankings(2500),
     fetchWebVitalsTelemetry(2500),
     fetchWikiMindshareTelemetry(2500),
+    getAiPolicyIndex(),
   ]);
 
   const currentSnapshot = snapshots.current;
@@ -336,6 +339,29 @@ const generateWeeklyReportCached = cache(async (canonicalSlug: string): Promise<
     sovereignTelemetry,
     webVitalsTelemetry,
     wikiMindshare,
+    aiAccessSummary:
+      aiPolicyIndex.summary.auditedCount > 0
+        ? {
+            knownPolicyCount: aiPolicyIndex.summary.knownPolicyCount,
+            trainingBlockRatePct: aiPolicyIndex.summary.trainingBlockRatePct,
+            searchAllowRatePct: aiPolicyIndex.summary.searchAllowRatePct,
+            llmsTxtCount: aiPolicyIndex.summary.llmsTxtCount,
+            llmsTxtAdoptionPct: aiPolicyIndex.summary.llmsTxtAdoptionPct,
+            topBlockedBot: aiPolicyIndex.summary.botStats[0]
+              ? {
+                  name: aiPolicyIndex.summary.botStats[0].name,
+                  blockRatePct: aiPolicyIndex.summary.botStats[0].blockRatePct,
+                }
+              : null,
+            topCdn: aiPolicyIndex.summary.cdnShare[0]
+              ? {
+                  provider: aiPolicyIndex.summary.cdnShare[0].provider,
+                  sharePct: aiPolicyIndex.summary.cdnShare[0].sharePct,
+                }
+              : null,
+            recentChangesCount: aiPolicyIndex.changes.length,
+          }
+        : null,
   };
 });
 

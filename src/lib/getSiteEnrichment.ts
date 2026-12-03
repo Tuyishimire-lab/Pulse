@@ -11,21 +11,24 @@ export interface SiteEnrichmentData {
   webVitals: Record<string, unknown> | null;
   wikiViews: Record<string, unknown> | null;
   security: Record<string, unknown> | null;
+  aiPolicy: Record<string, unknown> | null;
+  edgeStack: Record<string, unknown> | null;
 }
 
 /**
- * Fetches cached CrUX Web Vitals, Wikipedia pageviews, and Security Header grades
- * for a site from Turso. Wrapped in React.cache() for per-request deduplication.
+ * Fetches cached CrUX Web Vitals, Wikipedia pageviews, Security Header grades,
+ * AI crawler policies, and Edge stack fingerprints for a site from Turso.
+ * Wrapped in React.cache() for per-request deduplication.
  */
 export const getSiteEnrichment = cache(async function getSiteEnrichment(
   siteId: string
 ): Promise<SiteEnrichmentData> {
   if (!isTursoConfigured() || !siteId) {
-    return { webVitals: null, wikiViews: null, security: null };
+    return { webVitals: null, wikiViews: null, security: null, aiPolicy: null, edgeStack: null };
   }
 
   try {
-    const [webVitalsRs, wikiRs, securityRs] = await Promise.all([
+    const [webVitalsRs, wikiRs, securityRs, aiPolicyRs, edgeStackRs] = await Promise.all([
       executeWithTimeout(
         'SELECT * FROM site_webvitals WHERE site_id = ? LIMIT 1',
         [siteId],
@@ -38,6 +41,16 @@ export const getSiteEnrichment = cache(async function getSiteEnrichment(
       ),
       executeWithTimeout(
         'SELECT * FROM site_security WHERE site_id = ? LIMIT 1',
+        [siteId],
+        2500
+      ),
+      executeWithTimeout(
+        'SELECT * FROM site_ai_policy WHERE site_id = ? LIMIT 1',
+        [siteId],
+        2500
+      ),
+      executeWithTimeout(
+        'SELECT * FROM site_edge_stack WHERE site_id = ? LIMIT 1',
         [siteId],
         2500
       ),
@@ -55,9 +68,16 @@ export const getSiteEnrichment = cache(async function getSiteEnrichment(
 
     const security = securityRs ? rowToObject<Record<string, unknown>>(securityRs) : null;
 
-    return { webVitals, wikiViews, security };
+    const aiPolicy = aiPolicyRs ? rowToObject<Record<string, unknown>>(aiPolicyRs) : null;
+    if (aiPolicy) {
+      aiPolicy.bot_rules = parseJsonField<Record<string, string>>(aiPolicy.bot_rules, {});
+    }
+
+    const edgeStack = edgeStackRs ? rowToObject<Record<string, unknown>>(edgeStackRs) : null;
+
+    return { webVitals, wikiViews, security, aiPolicy, edgeStack };
   } catch {
-    return { webVitals: null, wikiViews: null, security: null };
+    return { webVitals: null, wikiViews: null, security: null, aiPolicy: null, edgeStack: null };
   }
 });
 
@@ -124,6 +144,8 @@ export const getBatchSiteEnrichment = cache(async function getBatchSiteEnrichmen
         webVitals: normalizedWebVitals,
         wikiViews: parseJsonField<Record<string, unknown> | null>(row.wiki_views, null),
         security: parseJsonField<Record<string, unknown> | null>(row.security, null),
+        aiPolicy: null,
+        edgeStack: null,
       });
     }
 

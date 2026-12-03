@@ -19,6 +19,10 @@ import FaviconImage from '../../components/ui/FaviconImage';
 import WebVitalsPanel, { WebVitalsData } from '../../components/ui/WebVitalsPanel';
 import WikiInterestPanel, { WikiViewsData } from '../../components/ui/WikiInterestPanel';
 import SecurityPanel, { SecurityData } from '../../components/ui/SecurityPanel';
+import AiPolicyEdgePanel, {
+  type AiPolicyPanelData,
+  type EdgeStackPanelData,
+} from '../../components/ui/AiPolicyEdgePanel';
 
 // Helper to generate dynamic fallback search topics based on domain name & category
 export function getMostSearchedTopics(site: { name: string; category: string }) {
@@ -928,6 +932,12 @@ export default function SitePageClient({
             )}
             {enrichment?.security && (
               <SecurityPanel data={enrichment.security as unknown as SecurityData} />
+            )}
+            {(enrichment?.aiPolicy || enrichment?.edgeStack) && (
+              <AiPolicyEdgePanel
+                aiPolicy={enrichment.aiPolicy as unknown as AiPolicyPanelData | null}
+                edgeStack={enrichment.edgeStack as unknown as EdgeStackPanelData | null}
+              />
             )}
 
             {/* Market & Traffic Intelligence Card */}
