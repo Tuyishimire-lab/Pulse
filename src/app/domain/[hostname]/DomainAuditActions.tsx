@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import WatchToggleButton from '../../components/ui/WatchToggleButton';
 
 interface Props {
   domain: string;
@@ -33,6 +34,8 @@ export default function DomainAuditActions({ domain }: Props) {
 
   return (
     <div className="flex items-center gap-2 flex-wrap">
+      <WatchToggleButton targetId={domain} />
+
       <button
         type="button"
         onClick={handleCopy}

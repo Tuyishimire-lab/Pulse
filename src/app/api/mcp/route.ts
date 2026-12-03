@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { API_V1_CORS_HEADERS } from '../../../lib/apiV1';
 import { handleMcpJsonRpc, MCP_TOOLS } from '../../../lib/mcpServer';
+import { checkRateLimit, getClientIp } from '../../../lib/safeFetch';
 
 export function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: API_V1_CORS_HEADERS });
@@ -27,6 +28,24 @@ export function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const rl = checkRateLimit(`mcp:${getClientIp(req)}`, 60, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      {
+        jsonrpc: '2.0',
+        id: null,
+        error: { code: -32005, message: `Rate limit exceeded. Retry in ${rl.retryAfterSec}s.` },
+      },
+      {
+        status: 429,
+        headers: {
+          ...API_V1_CORS_HEADERS,
+          'Retry-After': String(rl.retryAfterSec),
+        },
+      }
+    );
+  }
+
   let payload: unknown;
   try {
     payload = await req.json();

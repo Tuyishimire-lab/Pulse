@@ -6,9 +6,18 @@ import {
   validateWebhookTarget,
   type AlertChannelType,
 } from '../../../../lib/watchlistAlerts';
+import { checkRateLimit, getClientIp, safePublicFetch } from '../../../../lib/safeFetch';
 import type { MoveAttributionEvent } from '../../../../lib/moveAttribution';
 
 export async function POST(request: NextRequest) {
+  const rl = checkRateLimit(`alerts-test:${getClientIp(request)}`, 5, 5 * 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { success: false, error: `Too many test pings. Retry in ${rl.retryAfterSec}s.` },
+      { status: 429, headers: { 'Retry-After': String(rl.retryAfterSec) } }
+    );
+  }
+
   if (!isTursoConfigured()) {
     return NextResponse.json(
       { success: false, error: 'Turso database is not configured.' },
@@ -87,16 +96,19 @@ export async function POST(request: NextRequest) {
   let errorMsg: string | null = null;
 
   try {
-    const res = await fetch(validation.normalizedUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'User-Agent': 'PulseAlerts/1.0 (+https://www.pulstraffic.com/watchlist)',
-        ...(channelType === 'webhook' ? { 'X-Pulse-Signature': `sha256=${signature}` } : {}),
+    const res = await safePublicFetch(
+      validation.normalizedUrl,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'User-Agent': 'PulseAlerts/1.0 (+https://www.pulstraffic.com/watchlist)',
+          ...(channelType === 'webhook' ? { 'X-Pulse-Signature': `sha256=${signature}` } : {}),
+        },
+        body: rawPayload,
       },
-      body: rawPayload,
-      signal: AbortSignal.timeout(5000),
-    });
+      { maxRedirects: 0, httpsOnly: true, timeoutMs: 5000 }
+    );
     httpStatus = res.status;
     deliveryOk = res.ok;
     if (!res.ok) {

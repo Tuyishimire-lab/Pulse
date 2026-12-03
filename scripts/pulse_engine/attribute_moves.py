@@ -1,11 +1,13 @@
 """
-attribute_moves.py - Automated "Why It Moved" Telemetry Attribution Engine (Wave 4A)
+attribute_moves.py - Automated "Why It Moved" Telemetry Attribution Engine (Wave 4A + P0 Hardening)
 
 Applies Wave 4 Turso schema DDL (site_move_events, watchlist_alerts, alert_deliveries,
-verified_domains) and synthesizes evidence-backed movement attributions by correlating:
+verified_domains), synthesizes evidence-backed movement attributions by correlating:
   1. Recorded 7d rank shifts (`weekly_snapshots` / `site_history`)
   2. Wikipedia pageview attention spikes (`site_wiki_views`)
   3. Recent AI crawler robots.txt / llms.txt shifts (`site_ai_policy_changes`)
+  4. Cloudflare Radar ASN outage annotations (when CLOUDFLARE_API_TOKEN is present)
+And prunes `site_move_events` / `alert_deliveries` older than 30 days.
 """
 
 from __future__ import annotations
@@ -17,10 +19,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+import httpx
+
 root_dir = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(root_dir))
 
-from scripts.pulse_engine.config import TURSO_AUTH_TOKEN, TURSO_DATABASE_URL
+from scripts.pulse_engine.config import CLOUDFLARE_API_TOKEN, TURSO_AUTH_TOKEN, TURSO_DATABASE_URL
+from scripts.pulse_engine.static_baselines import load_catalog
 from scripts.pulse_engine.turso_client import TursoClient
 
 WAVE4_DDL: list[tuple[str, list[Any] | None]] = [
@@ -135,6 +140,42 @@ def compute_wiki_spike_pct(daily_views: list[Any] | None) -> float | None:
     return round(pct, 1)
 
 
+def fetch_cloudflare_outages_by_asn() -> dict[int, str]:
+    """Fetch 7-day Cloudflare Radar outage annotations keyed by ASN (best-effort)."""
+    if not CLOUDFLARE_API_TOKEN:
+        return {}
+    url = "https://api.cloudflare.com/client/v4/radar/annotations/outages?dateRange=7d&limit=25&format=json"
+    headers = {
+        "Authorization": f"Bearer {CLOUDFLARE_API_TOKEN}",
+        "Accept": "application/json",
+    }
+    by_asn: dict[int, str] = {}
+    try:
+        with httpx.Client(timeout=10.0) as client:
+            res = client.get(url, headers=headers)
+            if res.status_code != 200:
+                return {}
+            data = res.json()
+            annotations = (data.get("result") or {}).get("annotations") or []
+            for ann in annotations:
+                if not isinstance(ann, dict):
+                    continue
+                desc = str(
+                    ann.get("description")
+                    or ann.get("outage", {}).get("outageCause")
+                    or "Cloudflare Radar disruption"
+                ).strip()
+                for raw_asn in ann.get("asns") or []:
+                    try:
+                        asn_int = int(raw_asn)
+                        by_asn.setdefault(asn_int, desc[:120])
+                    except (TypeError, ValueError):
+                        continue
+    except Exception:
+        return {}
+    return by_asn
+
+
 def synthesize_move_event(
     site_id: str,
     site_name: str,
@@ -143,16 +184,18 @@ def synthesize_move_event(
     wiki_spike_pct: float | None,
     policy_summaries: list[str],
     date_key: str,
+    outage_title: str | None = None,
 ) -> dict[str, Any] | None:
     """
     Synthesize a deterministic, evidence-cited attribution record when a site moved
-    or had a corroborating telemetry event (AI policy shift or mindshare spike).
+    or had a corroborating telemetry event (outage, AI policy shift, or mindshare spike).
     """
     has_significant_rank = abs(rank_delta) >= 2
     has_wiki_spike = wiki_spike_pct is not None and abs(wiki_spike_pct) >= 20.0
     has_policy_shift = len(policy_summaries) > 0
+    has_outage = bool(outage_title and outage_title.strip())
 
-    if not (has_significant_rank or has_wiki_spike or has_policy_shift):
+    if not (has_significant_rank or has_wiki_spike or has_policy_shift or has_outage):
         return None
 
     direction = (
@@ -160,10 +203,12 @@ def synthesize_move_event(
         if rank_delta > 0
         else "down"
         if rank_delta < 0
-        else ("policy" if has_policy_shift else "attention")
+        else ("outage" if has_outage else ("policy" if has_policy_shift else "attention"))
     )
 
     signals: list[str] = []
+    if has_outage and outage_title:
+        signals.append(f"Radar outage annotation: {outage_title.strip()}")
     if has_significant_rank:
         verb = "climbed" if rank_delta > 0 else "dropped"
         signals.append(f"Rank {verb} {abs(rank_delta)} places to #{current_rank} (7d)")
@@ -173,10 +218,22 @@ def synthesize_move_event(
     if has_policy_shift:
         signals.append(policy_summaries[0])
 
-    evidence_count = (1 if has_significant_rank else 0) + (1 if has_wiki_spike else 0) + (1 if has_policy_shift else 0)
-    confidence = "high" if evidence_count >= 2 else ("medium" if has_significant_rank or has_policy_shift else "low")
+    evidence_count = (
+        (1 if has_outage else 0)
+        + (1 if has_significant_rank else 0)
+        + (1 if has_wiki_spike else 0)
+        + (1 if has_policy_shift else 0)
+    )
+    confidence = (
+        "high"
+        if evidence_count >= 2
+        else ("medium" if has_outage or has_significant_rank or has_policy_shift else "low")
+    )
 
-    if has_policy_shift and (has_significant_rank or has_wiki_spike):
+    if has_outage:
+        category_tag = "Outage / Incident"
+        headline = f"{site_name} experienced network outage telemetry"
+    elif has_policy_shift and (has_significant_rank or has_wiki_spike):
         category_tag = "Multi-Signal Shift"
         headline = f"{site_name} shifted with correlated AI policy update"
     elif has_policy_shift:
@@ -238,6 +295,13 @@ def main() -> int:
     if not args.dry_run:
         client.batch(WAVE4_DDL, chunk_size=10)
 
+    catalog = load_catalog()
+    asns_by_site: dict[str, list[int]] = {
+        str(s["id"]): [int(a) for a in (s.get("asn") or [])]
+        for s in catalog.get("sites", [])
+    }
+    outages_by_asn = fetch_cloudflare_outages_by_asn()
+
     site_rows = client.execute("SELECT id, name, rank FROM sites ORDER BY rank ASC")
     snapshots = client.execute(
         "SELECT snapshot_date, sites_data FROM weekly_snapshots ORDER BY snapshot_date DESC LIMIT 3"
@@ -281,6 +345,10 @@ def main() -> int:
         prev_rank = prev_ranks.get(sid, curr_rank)
         rank_delta = prev_rank - curr_rank
         wiki_spike = compute_wiki_spike_pct(wiki_by_site.get(sid))
+        outage_title = next(
+            (outages_by_asn[a] for a in asns_by_site.get(sid, []) if a in outages_by_asn),
+            None,
+        )
         ev = synthesize_move_event(
             site_id=sid,
             site_name=name,
@@ -289,11 +357,15 @@ def main() -> int:
             wiki_spike_pct=wiki_spike,
             policy_summaries=policy_by_site.get(sid, []),
             date_key=date_key,
+            outage_title=outage_title,
         )
         if ev is not None:
             events.append(ev)
 
-    print(f"[AttributeMoves] Synthesized {len(events)} attributed events across {len(site_rows)} sites.")
+    print(
+        f"[AttributeMoves] Synthesized {len(events)} attributed events across {len(site_rows)} sites "
+        f"(ASN outages matched={len(outages_by_asn)})."
+    )
     if args.dry_run:
         for sample in events[:10]:
             print(f"  - {sample['site_id']}: [{sample['category_tag']}] {sample['headline']} ({sample['evidence_summary']})")
@@ -337,6 +409,15 @@ def main() -> int:
     if statements:
         client.batch(statements, chunk_size=50)
 
+    # Prune records older than 30 days to keep Turso row counts lean
+    client.batch(
+        [
+            ("DELETE FROM site_move_events WHERE detected_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-30 days')", None),
+            ("DELETE FROM alert_deliveries WHERE delivered_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-30 days')", None),
+        ],
+        chunk_size=10,
+    )
+
     count_rows = client.execute("SELECT COUNT(*) AS cnt FROM site_move_events")
     total_cnt = count_rows[0]["cnt"] if count_rows else 0
     print(f"[AttributeMoves] Done. Turso site_move_events count = {total_cnt}.")
@@ -345,4 +426,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

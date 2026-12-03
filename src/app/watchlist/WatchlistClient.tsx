@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import NavHeader from '../components/NavHeader';
 import FaviconImage from '../components/ui/FaviconImage';
+import { cleanDomain, isValidPublicHostname } from '../../lib/domainAudit';
 import type { MoveAttributionEvent } from '../../lib/moveAttribution';
 import type { PolicyTier } from '../../lib/aiPolicyMetrics';
 import type { AlertChannelType } from '../../lib/watchlistAlerts';
@@ -115,6 +116,21 @@ export default function WatchlistClient({ sites, attributions, recentEvents }: P
     [watchedIds, siteById]
   );
 
+  const watchedCustomDomains = useMemo(
+    () =>
+      watchedIds.filter((id) => !siteById.has(id) && isValidPublicHostname(id)),
+    [watchedIds, siteById]
+  );
+
+  const totalWatchedCount = watchedSites.length + watchedCustomDomains.length;
+  const customDomainCandidate = useMemo(() => {
+    if (!isValidPublicHostname(searchFilter)) return null;
+    const cleaned = cleanDomain(searchFilter);
+    if (watchedIds.includes(cleaned)) return null;
+    if (sites.some((s) => cleanDomain(s.url) === cleaned)) return null;
+    return cleaned;
+  }, [searchFilter, watchedIds, sites]);
+
   const quickAddCandidates = useMemo(() => {
     const q = searchFilter.trim().toLowerCase();
     const watchedSet = new Set(watchedIds);
@@ -135,6 +151,7 @@ export default function WatchlistClient({ sites, attributions, recentEvents }: P
     setWatchedIds(next);
     try {
       window.localStorage.setItem(STORAGE_WATCHLIST_KEY, JSON.stringify(next));
+      window.dispatchEvent(new Event('pulse-watchlist-updated'));
     } catch {
       // Ignore storage quota errors
     }
@@ -297,7 +314,9 @@ export default function WatchlistClient({ sites, attributions, recentEvents }: P
     }
   };
 
-  const compareHref = `/benchmark?sites=${watchedIds.slice(0, 8).join(',')}`;
+  const flagshipIds = watchedSites.map((s) => s.id).slice(0, 8);
+  const compareHref =
+    flagshipIds.length >= 2 ? `/benchmark?sites=${flagshipIds.join(',')}` : '/benchmark';
   const attributedWatchedCount = watchedSites.filter((s) => Boolean(attributions[s.id])).length;
 
   return (
@@ -354,7 +373,7 @@ export default function WatchlistClient({ sites, attributions, recentEvents }: P
                 Watched Platforms
               </span>
               <div className="text-xl sm:text-2xl font-black text-white mt-1 tabular-nums">
-                {watchedSites.length} / 20
+                {totalWatchedCount} / 20
               </div>
               <span className="text-[11px] text-[#94a3b8] mt-0.5 block truncate">Saved in browser</span>
             </div>
@@ -402,25 +421,35 @@ export default function WatchlistClient({ sites, attributions, recentEvents }: P
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
             <div>
               <h2 className="text-base sm:text-lg font-extrabold text-white m-0">
-                Your Monitored Portfolio ({watchedSites.length})
+                Your Monitored Portfolio ({totalWatchedCount})
               </h2>
               <p className="text-xs text-[#94a3b8] mt-0.5 mb-0">
-                Add up to 20 sites to track their rank shifts, AI crawler posture, and correlated attributions.
+                Add any of the 200 flagship platforms or custom Tier-2 domains (e.g. mistral.ai) to track rank &amp; AI policy shifts.
               </p>
             </div>
             <input
               type="search"
               value={searchFilter}
               onChange={(e) => setSearchFilter(e.target.value)}
-              placeholder="Search site to add (e.g. stripe, netflix)..."
+              placeholder="Search site or domain (e.g. mistral.ai)..."
               className="px-3.5 py-2 rounded-xl bg-white/[0.03] border border-white/10 focus:border-[#82c8e5]/50 focus:outline-none text-xs text-white placeholder-[#6d8196] w-full sm:w-64"
             />
           </div>
 
           {/* Quick-Add Suggestions */}
-          {quickAddCandidates.length > 0 && (
+          {(quickAddCandidates.length > 0 || customDomainCandidate) && (
             <div className="flex items-center gap-2 flex-wrap mb-4 pb-4 border-b border-white/[0.06]">
               <span className="text-[11px] text-[#6d8196]">Quick add:</span>
+              {customDomainCandidate && (
+                <button
+                  type="button"
+                  onClick={() => handleAddSite(customDomainCandidate)}
+                  disabled={watchedIds.length >= 20}
+                  className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#0047ab] border border-[#82c8e5]/40 text-white hover:bg-[#0056d2] transition-all cursor-pointer disabled:opacity-40"
+                >
+                  + Watch {customDomainCandidate} (Custom Domain)
+                </button>
+              )}
               {quickAddCandidates.map((cand) => (
                 <button
                   key={cand.id}
@@ -505,6 +534,49 @@ export default function WatchlistClient({ sites, attributions, recentEvents }: P
                     </tr>
                   );
                 })}
+                {watchedCustomDomains.map((dom) => (
+                  <tr key={dom} className="border-b border-white/[0.04] hover:bg-white/[0.025]">
+                    <td className="py-2.5 pr-3 font-mono text-xs text-[#6d8196]">Tier 2</td>
+                    <td className="py-2.5 pr-3">
+                      <Link href={`/domain/${encodeURIComponent(dom)}`} className="flex items-center gap-2.5 group">
+                        <div className="w-8 h-8 rounded-xl border border-white/10 bg-[#82c8e5]/10 flex items-center justify-center flex-shrink-0">
+                          <FaviconImage
+                            url={`https://${dom}`}
+                            logo={dom.slice(0, 2).toUpperCase()}
+                            color="#82c8e5"
+                            size={20}
+                            className="w-5 h-5 rounded object-contain"
+                          />
+                        </div>
+                        <span className="text-xs sm:text-sm font-bold text-white group-hover:text-[#82c8e5]">
+                          {dom}
+                        </span>
+                      </Link>
+                    </td>
+                    <td className="py-2.5 pr-3 text-xs font-mono text-[#94a3b8]">On-demand audit</td>
+                    <td className="py-2.5 pr-3">
+                      <Link
+                        href={`/domain/${encodeURIComponent(dom)}`}
+                        className="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold border border-[#82c8e5]/30 bg-[#82c8e5]/10 text-[#82c8e5]"
+                      >
+                        Inspect Live →
+                      </Link>
+                    </td>
+                    <td className="py-2.5 pr-3 text-[11px] text-[#6d8196]">
+                      Custom domain tracked for alerts
+                    </td>
+                    <td className="py-2.5 text-right">
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveSite(dom)}
+                        disabled={watchedIds.length <= 1}
+                        className="text-[11px] font-semibold text-rose-300 hover:text-rose-200 px-2 py-1 rounded-lg bg-rose-500/10 border border-rose-500/20 disabled:opacity-30 cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
@@ -620,7 +692,7 @@ export default function WatchlistClient({ sites, attributions, recentEvents }: P
               >
                 {isSubmittingAlert
                   ? 'Arming Alert...'
-                  : `Arm ${channelType.toUpperCase()} Alert for ${watchedSites.length} Sites`}
+                  : `Arm ${channelType.toUpperCase()} Alert for ${totalWatchedCount} Targets`}
               </button>
             </form>
           </section>

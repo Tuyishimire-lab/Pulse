@@ -75,12 +75,21 @@ jobs:
         run: |
           python scripts/pulse_engine/enrichment.py
 
-      - name: Trigger Daily Cron (country rankings + sync log)
+      - name: Run Movement Attribution Engine (Why It Moved)
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          python scripts/pulse_engine/attribute_moves.py
+
+      - name: Trigger Daily Cron (country rankings + watchlist alerts)
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           if [ -n "$CRON_SECRET" ]; then
             curl -fsS --max-time 90 -H "Authorization: Bearer $CRON_SECRET" https://www.pulstraffic.com/api/cron/daily-job || echo "Daily cron trigger returned non-200"
+            curl -fsS --max-time 60 -X POST -H "Authorization: Bearer $CRON_SECRET" https://www.pulstraffic.com/api/cron/dispatch-alerts || echo "Alert dispatch trigger returned non-200"
           else
             echo "CRON_SECRET not configured in GitHub secrets; skipping remote trigger (Vercel cron runs independently)"
           fi
@@ -135,3 +144,10 @@ jobs:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
           python scripts/pulse_engine/run_engine.py
+
+      - name: Refresh Tier-2 Top 2,500 Global Domain Index
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+        run: |
+          python scripts/pulse_engine/seed_global_index.py

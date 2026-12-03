@@ -214,3 +214,30 @@ export function evaluateAlertMatches(
   });
 }
 
+/**
+ * Extracts already-dispatched event IDs from prior 24h `payload_summary` records
+ * tagged with `[events:id1,id2]`.
+ */
+export function extractDeliveredEventKeys(payloadSummaries: string[]): Set<string> {
+  const keys = new Set<string>();
+  for (const summary of payloadSummaries) {
+    const match = summary.match(/^\[events:([^\]]+)\]/);
+    if (!match?.[1]) continue;
+    for (const part of match[1].split(',')) {
+      const cleaned = part.trim();
+      if (cleaned) keys.add(cleaned);
+    }
+  }
+  return keys;
+}
+
+/**
+ * Filters matched movement events down to those not already sent within the cooldown window.
+ */
+export function filterUnsentEvents(
+  events: MoveAttributionEvent[],
+  deliveredEventKeys: Set<string>
+): MoveAttributionEvent[] {
+  return events.filter((ev) => !deliveredEventKeys.has(ev.id));
+}
+

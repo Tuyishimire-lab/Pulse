@@ -34,6 +34,8 @@ export async function GET(request: NextRequest) {
         estimatedRate: item.estimatedRate,
         baseline: item.baseline,
         flagshipSiteId: item.catalogSiteId,
+        policyTier: item.policyTier ?? null,
+        cdnProvider: item.cdnProvider ?? null,
         profileUrl: `/domain/${item.domain}`,
         flagshipUrl: item.catalogSiteId ? `/sites/${item.catalogSiteId}` : null,
       })),

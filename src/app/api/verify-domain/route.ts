@@ -9,6 +9,8 @@ import {
   type VerificationMethod,
 } from '../../../lib/domainVerification';
 import { getSites } from '../../../lib/getSites';
+import { submitToIndexNow } from '../../../lib/indexnow';
+import { checkRateLimit, getClientIp, safePublicFetch } from '../../../lib/safeFetch';
 import { executeWithTimeout, isTursoConfigured, rowToObject } from '../../../lib/turso';
 
 const VALID_METHODS = new Set<VerificationMethod>(['dns_txt', 'well_known', 'meta_tag']);
@@ -76,10 +78,13 @@ async function probeDnsTxt(domain: string, token: string): Promise<boolean> {
 async function probeWellKnown(domain: string, token: string): Promise<boolean> {
   for (const host of [domain, `www.${domain}`]) {
     try {
-      const res = await fetch(`https://${host}/.well-known/pulse-verify.txt`, {
-        headers: { 'User-Agent': 'PulseVerify/1.0 (+https://www.pulstraffic.com/verify)' },
-        signal: AbortSignal.timeout(4000),
-      });
+      const res = await safePublicFetch(
+        `https://${host}/.well-known/pulse-verify.txt`,
+        {
+          headers: { 'User-Agent': 'PulseVerify/1.0 (+https://www.pulstraffic.com/verify)' },
+        },
+        { maxRedirects: 3, timeoutMs: 4000 }
+      );
       const body = res.status === 200 ? (await res.text()).slice(0, 4096) : '';
       if (matchesWellKnownBody(res.status, body, token)) {
         return true;
@@ -94,10 +99,13 @@ async function probeWellKnown(domain: string, token: string): Promise<boolean> {
 async function probeHtmlMetaTag(domain: string, token: string): Promise<boolean> {
   for (const host of [domain, `www.${domain}`]) {
     try {
-      const res = await fetch(`https://${host}/`, {
-        headers: { 'User-Agent': 'PulseVerify/1.0 (+https://www.pulstraffic.com/verify)' },
-        signal: AbortSignal.timeout(4000),
-      });
+      const res = await safePublicFetch(
+        `https://${host}/`,
+        {
+          headers: { 'User-Agent': 'PulseVerify/1.0 (+https://www.pulstraffic.com/verify)' },
+        },
+        { maxRedirects: 3, timeoutMs: 4000 }
+      );
       const html = res.status === 200 ? (await res.text()).slice(0, 32_768) : '';
       if (matchesHtmlMetaTag(res.status, html, token)) {
         return true;
@@ -110,6 +118,14 @@ async function probeHtmlMetaTag(domain: string, token: string): Promise<boolean>
 }
 
 export async function POST(request: NextRequest) {
+  const rl = checkRateLimit(`verify:${getClientIp(request)}`, 15, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { success: false, error: `Rate limit exceeded. Retry in ${rl.retryAfterSec}s.` },
+      { status: 429, headers: { 'Retry-After': String(rl.retryAfterSec) } }
+    );
+  }
+
   if (!isTursoConfigured()) {
     return NextResponse.json(
       { success: false, error: 'Turso database is not configured.' },
@@ -222,6 +238,10 @@ export async function POST(request: NextRequest) {
     [method, matchedSite?.id ?? null, verifiedAt, domain],
     2500
   );
+
+  if (process.env.NODE_ENV === 'production') {
+    void submitToIndexNow([targetUrl]).catch(() => {});
+  }
 
   return NextResponse.json({
     success: true,

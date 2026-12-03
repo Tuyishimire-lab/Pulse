@@ -5,6 +5,7 @@ import Link from 'next/link';
 import NavHeader from '../components/NavHeader';
 import FaviconImage from '../components/ui/FaviconImage';
 import Pagination from '../components/ui/Pagination';
+import WatchToggleButton from '../components/ui/WatchToggleButton';
 import { CATEGORIES } from '../data/sites';
 import {
   AI_BOT_CATALOG,
@@ -723,14 +724,19 @@ export default function AiIndexClient({ rows, changes, summary, updatedAt }: Pro
                                 />
                               </div>
                               <div className="min-w-0">
-                                <div className="text-xs font-bold text-white group-hover:text-[#82c8e5] transition-colors truncate">
-                                  {row.name}
+                                <div className="flex items-center gap-1.5">
+                                  <div className="text-xs font-bold text-white group-hover:text-[#82c8e5] transition-colors truncate">
+                                    {row.name}
+                                  </div>
                                 </div>
                                 <div className="text-[10px] text-[#6d8196] font-mono truncate">
                                   {row.url.replace(/^https?:\/\//, '')}
                                 </div>
                               </div>
                             </Link>
+                            <div className="mt-1 pl-[42px]">
+                              <WatchToggleButton targetId={row.id} compact />
+                            </div>
                           </td>
                           <td className="px-3 py-2.5 whitespace-nowrap">
                             <span className={`inline-block text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border ${tierBadge}`}>

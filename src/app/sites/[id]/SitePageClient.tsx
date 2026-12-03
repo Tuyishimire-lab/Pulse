@@ -16,6 +16,7 @@ import EmbedBadgeCard from '../../components/EmbedBadgeCard';
 import SiteFaqSection from '../../components/SiteFaqSection';
 import StatusIndicatorBadge from '../../components/StatusIndicatorBadge';
 import FaviconImage from '../../components/ui/FaviconImage';
+import WatchToggleButton from '../../components/ui/WatchToggleButton';
 import WebVitalsPanel, { WebVitalsData } from '../../components/ui/WebVitalsPanel';
 import WikiInterestPanel, { WikiViewsData } from '../../components/ui/WikiInterestPanel';
 import SecurityPanel, { SecurityData } from '../../components/ui/SecurityPanel';
@@ -583,6 +584,7 @@ export default function SitePageClient({
                 >
                   <span>{heroLinkCopied ? 'Copied!' : 'Copy Link'}</span>
                 </button>
+                <WatchToggleButton targetId={site.id} />
                 <div className="timer-card scale-90">
                   <span className="timer-label">ELAPSED TIME</span>
                   <div ref={timerRef} className="timer-value text-xl">00:00:00</div>

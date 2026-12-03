@@ -55,6 +55,7 @@ export default function DomainHubClient({
   const [isLoadingTable, setIsLoadingTable] = useState(false);
 
   const abortRef = useRef<AbortController | null>(null);
+  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const fetchDirectoryPage = async (nextQ: string, nextPage: number, nextFlagshipOnly: boolean) => {
     abortRef.current?.abort();
@@ -110,7 +111,12 @@ export default function DomainHubClient({
   const handleSearchChange = (value: string) => {
     setSearchQuery(value);
     setCurrentPage(1);
-    void fetchDirectoryPage(value, 1, flagshipOnly);
+    if (searchDebounceRef.current) {
+      clearTimeout(searchDebounceRef.current);
+    }
+    searchDebounceRef.current = setTimeout(() => {
+      void fetchDirectoryPage(value, 1, flagshipOnly);
+    }, 220);
   };
 
   const handleToggleFlagship = () => {
@@ -430,18 +436,30 @@ export default function DomainHubClient({
                         {row.estimatedRate.toLocaleString()} req/s
                       </td>
                       <td className="py-2.5 pr-3">
-                        {row.catalogSiteId ? (
-                          <Link
-                            href={`/sites/${row.catalogSiteId}`}
-                            className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/20"
-                          >
-                            Tier 1 · Flagship
-                          </Link>
-                        ) : (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/[0.04] text-[#94a3b8] border border-white/10">
-                            Tier 2 · Tranco
-                          </span>
-                        )}
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {row.catalogSiteId ? (
+                            <Link
+                              href={`/sites/${row.catalogSiteId}`}
+                              className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/20"
+                            >
+                              Tier 1 · Flagship
+                            </Link>
+                          ) : (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/[0.04] text-[#94a3b8] border border-white/10">
+                              Tier 2 · Tranco
+                            </span>
+                          )}
+                          {row.policyTier && row.policyTier !== 'Unknown' && (
+                            <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${TIER_BADGE[row.policyTier]}`}>
+                              AI: {row.policyTier}
+                            </span>
+                          )}
+                          {row.cdnProvider && row.cdnProvider !== 'Unknown' && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono bg-white/[0.03] text-[#82c8e5] border border-white/10">
+                              {row.cdnProvider}
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="py-2.5 text-right">
                         <Link

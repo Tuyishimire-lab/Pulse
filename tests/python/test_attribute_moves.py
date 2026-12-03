@@ -42,6 +42,22 @@ class TestAttributeMoves(unittest.TestCase):
         )
         self.assertIsNone(ev)
 
+    def test_outage_attribution(self) -> None:
+        ev = synthesize_move_event(
+            site_id="cloudflare",
+            site_name="Cloudflare",
+            current_rank=18,
+            rank_delta=-2,
+            wiki_spike_pct=None,
+            policy_summaries=[],
+            date_key="2026-12-03",
+            outage_title="BGP route leak in US-East",
+        )
+        self.assertIsNotNone(ev)
+        assert ev is not None
+        self.assertEqual(ev["category_tag"], "Outage / Incident")
+        self.assertEqual(ev["confidence"], "high")
+
 
 if __name__ == "__main__":
     unittest.main()

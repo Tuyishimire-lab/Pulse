@@ -42,6 +42,26 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     alternates: {
       canonical: `https://www.pulstraffic.com/domain/${domain}`,
     },
+    openGraph: {
+      title: `${domain} Live Audit | Pulse`,
+      description: `Traffic estimate, AI crawler policy & edge CDN fingerprint for ${domain}.`,
+      url: `https://www.pulstraffic.com/domain/${domain}`,
+      siteName: 'Pulse',
+      type: 'website',
+      images: [
+        {
+          url: `https://www.pulstraffic.com/domain/${encodeURIComponent(domain)}/opengraph-image`,
+          width: 1200,
+          height: 630,
+        },
+      ],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: `${domain} Live Audit | Pulse`,
+      description: `Traffic estimate, AI crawler policy & edge CDN fingerprint for ${domain}.`,
+      images: [`https://www.pulstraffic.com/domain/${encodeURIComponent(domain)}/opengraph-image`],
+    },
   };
 }
 
@@ -84,8 +104,33 @@ export default async function DomainAuditPage({ params, searchParams }: PageProp
       ? `Calibrated OPR #${profile.oprRank?.toLocaleString()}`
       : 'Long-Tail Live Audit';
 
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'WebPage',
+        name: `${profile.name} (${profile.domain}) Live Audit`,
+        description: `Traffic estimate (${profile.baseline}), edge CDN (${profile.cdnProvider}), and AI crawler policy (${profile.policyTier}) for ${profile.domain}.`,
+        url: `https://www.pulstraffic.com/domain/${profile.domain}`,
+        dateModified: profile.auditedAt,
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Pulse', item: 'https://www.pulstraffic.com' },
+          { '@type': 'ListItem', position: 2, name: 'Global Domain Explorer', item: 'https://www.pulstraffic.com/domain' },
+          { '@type': 'ListItem', position: 3, name: profile.domain, item: `https://www.pulstraffic.com/domain/${profile.domain}` },
+        ],
+      },
+    ],
+  };
+
   return (
     <div className="min-h-screen bg-[#02020a] text-white font-sans pb-16 overflow-x-hidden">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       <div className="mesh-gradient fixed inset-0 pointer-events-none z-0 opacity-60" />
 
       <NavHeader />

@@ -18,9 +18,32 @@ export const metadata: Metadata = {
 
 export default function MethodologyPage() {
   const backtest = computeCalibrationAccuracy();
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'WebPage',
+        name: 'Data, Methodology & Model Calibration Backtest | Pulse Traffic Index (PTI v2.1)',
+        description:
+          'Empirical model calibration backtests, confidence bounds, and multi-signal methodology behind Pulse.',
+        url: 'https://www.pulstraffic.com/methodology',
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Pulse', item: 'https://www.pulstraffic.com' },
+          { '@type': 'ListItem', position: 2, name: 'Data & Methodology', item: 'https://www.pulstraffic.com/methodology' },
+        ],
+      },
+    ],
+  };
 
   return (
     <div className="min-h-screen bg-[#02020a] text-white font-sans pb-16 overflow-x-hidden">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       <div className="mesh-gradient fixed inset-0 pointer-events-none z-0 opacity-60" />
 
       <NavHeader />

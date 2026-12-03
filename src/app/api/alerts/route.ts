@@ -13,6 +13,7 @@ import {
   validateWebhookTarget,
   type AlertChannelType,
 } from '../../../lib/watchlistAlerts';
+import { checkRateLimit, getClientIp } from '../../../lib/safeFetch';
 
 const VALID_CHANNELS = new Set<AlertChannelType>(['slack', 'discord', 'webhook']);
 
@@ -89,6 +90,14 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const rl = checkRateLimit(`alerts-create:${getClientIp(request)}`, 10, 10 * 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { success: false, error: `Rate limit exceeded. Retry in ${rl.retryAfterSec}s.` },
+      { status: 429, headers: { 'Retry-After': String(rl.retryAfterSec) } }
+    );
+  }
+
   if (!isTursoConfigured()) {
     return NextResponse.json(
       { success: false, error: 'Turso database is not configured.' },

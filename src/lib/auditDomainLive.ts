@@ -16,6 +16,8 @@ import type { BotStatus, PolicyTier } from './aiPolicyMetrics';
 import { normalizeBotStatus, normalizePolicyTier } from './aiPolicyMetrics';
 import { getSiteEnrichment } from './getSiteEnrichment';
 import { getSites } from './getSites';
+import { submitToIndexNow } from './indexnow';
+import { safePublicFetch } from './safeFetch';
 import {
   executeWithTimeout,
   isTursoConfigured,
@@ -25,6 +27,7 @@ import {
 } from './turso';
 
 const PROFILE_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const REFRESH_COOLDOWN_MS = 10 * 60 * 1000;
 const PROBE_USER_AGENT = 'PulseBot/1.0 (+https://www.pulstraffic.com)';
 
 export interface DomainAuditProfile {
@@ -69,6 +72,8 @@ export interface GlobalDomainDirectoryRow {
   baseline: string;
   catalogSiteId: string | null;
   listDate: string;
+  policyTier?: PolicyTier | null;
+  cdnProvider?: string | null;
 }
 
 export interface GlobalDomainDirectoryResult {
@@ -123,15 +128,17 @@ async function fetchRootTelemetry(domain: string): Promise<{
   for (const url of candidates) {
     const start = Date.now();
     try {
-      const res = await fetch(url, {
-        method: 'GET',
-        redirect: 'follow',
-        headers: {
-          'User-Agent': PROBE_USER_AGENT,
-          Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8',
+      const res = await safePublicFetch(
+        url,
+        {
+          method: 'GET',
+          headers: {
+            'User-Agent': PROBE_USER_AGENT,
+            Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8',
+          },
         },
-        signal: AbortSignal.timeout(4000),
-      });
+        { maxRedirects: 3, timeoutMs: 4000 }
+      );
       const ttfbMs = Date.now() - start;
       const headers = headersToRecord(res.headers);
       let title = '';
@@ -167,15 +174,17 @@ async function fetchTextEndpoint(url: string, maxChars = 65_536): Promise<{
   body: string;
 }> {
   try {
-    const res = await fetch(url, {
-      method: 'GET',
-      redirect: 'follow',
-      headers: {
-        'User-Agent': PROBE_USER_AGENT,
-        Accept: 'text/plain,text/markdown,*/*;q=0.8',
+    const res = await safePublicFetch(
+      url,
+      {
+        method: 'GET',
+        headers: {
+          'User-Agent': PROBE_USER_AGENT,
+          Accept: 'text/plain,text/markdown,*/*;q=0.8',
+        },
       },
-      signal: AbortSignal.timeout(4000),
-    });
+      { maxRedirects: 3, timeoutMs: 4000 }
+    );
     const contentType = res.headers.get('content-type') ?? '';
     const body = res.status === 200 ? (await res.text()).slice(0, maxChars) : '';
     return { status: res.status, contentType, body };
@@ -348,17 +357,25 @@ export async function getOrAuditDomainProfile(
     };
   }
 
-  // Check cached persistent domain_profiles unless forceRefresh
-  if (!forceRefresh && isTursoConfigured()) {
-    const cachedRs = await executeWithTimeout(
-      'SELECT * FROM domain_profiles WHERE domain = ? LIMIT 1',
-      [domain],
-      2000
-    );
+  // Parallel Turso lookup: persistent cache + Tier-2 Tranco rank
+  let trancoRank: number | null = null;
+  if (isTursoConfigured()) {
+    const [cachedRs, trancoRs] = await Promise.all([
+      executeWithTimeout('SELECT * FROM domain_profiles WHERE domain = ? LIMIT 1', [domain], 2000),
+      executeWithTimeout('SELECT tranco_rank FROM global_domains WHERE domain = ? LIMIT 1', [domain], 1800),
+    ]);
+
+    const trancoRow = trancoRs ? rowToObject<{ tranco_rank?: number }>(trancoRs) : null;
+    if (typeof trancoRow?.tranco_rank === 'number' && trancoRow.tranco_rank > 0) {
+      trancoRank = trancoRow.tranco_rank;
+    }
+
     const cachedRow = cachedRs ? rowToObject<Record<string, unknown>>(cachedRs) : null;
     if (cachedRow && typeof cachedRow.audited_at === 'string') {
       const ageMs = Date.now() - Date.parse(cachedRow.audited_at);
-      if (!Number.isNaN(ageMs) && ageMs < PROFILE_CACHE_TTL_MS) {
+      const underCooldown = !Number.isNaN(ageMs) && ageMs < REFRESH_COOLDOWN_MS;
+      const withinTtl = !Number.isNaN(ageMs) && ageMs < PROFILE_CACHE_TTL_MS;
+      if (underCooldown || (!forceRefresh && withinTtl)) {
         void executeWithTimeout(
           'UPDATE domain_profiles SET audit_count = audit_count + 1 WHERE domain = ?',
           [domain],
@@ -366,20 +383,6 @@ export async function getOrAuditDomainProfile(
         );
         return rowToAuditProfile(cachedRow, true);
       }
-    }
-  }
-
-  // Query Tier-2 global_domains Tranco rank first
-  let trancoRank: number | null = null;
-  if (isTursoConfigured()) {
-    const trancoRs = await executeWithTimeout(
-      'SELECT tranco_rank FROM global_domains WHERE domain = ? LIMIT 1',
-      [domain],
-      1800
-    );
-    const trancoRow = trancoRs ? rowToObject<{ tranco_rank?: number }>(trancoRs) : null;
-    if (typeof trancoRow?.tranco_rank === 'number' && trancoRow.tranco_rank > 0) {
-      trancoRank = trancoRow.tranco_rank;
     }
   }
 
@@ -495,6 +498,9 @@ export async function getOrAuditDomainProfile(
     if (typeof saved?.audit_count === 'number') {
       auditCount = saved.audit_count;
     }
+    if (auditCount === 1 && process.env.NODE_ENV === 'production') {
+      void submitToIndexNow([`https://www.pulstraffic.com/domain/${domain}`]).catch(() => {});
+    }
   }
 
   return {
@@ -552,23 +558,25 @@ export async function getGlobalDomainDirectory(params: {
     const args: (string | number)[] = [];
 
     if (q) {
-      clauses.push('domain LIKE ?');
+      clauses.push('gd.domain LIKE ?');
       args.push(`%${q}%`);
     }
     if (flagshipOnly) {
-      clauses.push('catalog_site_id IS NOT NULL');
+      clauses.push('gd.catalog_site_id IS NOT NULL');
     }
 
     const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
     const offset = (page - 1) * limit;
 
     const [countRs, rowsRs] = await Promise.all([
-      executeWithTimeout(`SELECT COUNT(*) AS cnt FROM global_domains ${whereSql}`, args, 2500),
+      executeWithTimeout(`SELECT COUNT(*) AS cnt FROM global_domains gd ${whereSql}`, args, 2500),
       executeWithTimeout(
-        `SELECT domain, tranco_rank, estimated_monthly, estimated_rate, baseline, catalog_site_id, list_date
-         FROM global_domains
+        `SELECT gd.domain, gd.tranco_rank, gd.estimated_monthly, gd.estimated_rate, gd.baseline,
+                gd.catalog_site_id, gd.list_date, dp.policy_tier, dp.cdn_provider
+         FROM global_domains gd
+         LEFT JOIN domain_profiles dp ON dp.domain = gd.domain
          ${whereSql}
-         ORDER BY tranco_rank ASC
+         ORDER BY gd.tranco_rank ASC
          LIMIT ? OFFSET ?`,
         [...args, limit, offset],
         2500
@@ -587,6 +595,8 @@ export async function getGlobalDomainDirectory(params: {
         baseline: String(r.baseline),
         catalogSiteId: typeof r.catalog_site_id === 'string' ? r.catalog_site_id : null,
         listDate: String(r.list_date ?? ''),
+        policyTier: typeof r.policy_tier === 'string' ? normalizePolicyTier(r.policy_tier) : null,
+        cdnProvider: typeof r.cdn_provider === 'string' ? r.cdn_provider : null,
       }));
 
       return {
