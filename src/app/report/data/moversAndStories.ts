@@ -8,6 +8,10 @@ import {
   type WeeklySnapshot,
 } from './types';
 
+function stripMonthlySuffix(baseline: string): string {
+  return (baseline || '').replace(/\s*\/\s*mo(?:\s*\/\s*mo)*/gi, '').trim();
+}
+
 /**
  * Breakout Tech Radar: identifies platforms ranked #31–#200 experiencing velocity growth >= +15.0%.
  */
@@ -56,7 +60,7 @@ export function computeTopMovers(
     return {
       movers: allSites.slice(0, 5).map((site) => ({
         site,
-        highlight: `Ranked #${site.rank} with ${site.baseline} monthly visits.`,
+        highlight: `Ranked #${site.rank} with ${stripMonthlySuffix(site.baseline)} monthly visits.`,
         rankChange: 0,
         trafficDelta: 0,
         confidence: assignConfidenceBand(site.rank),
@@ -114,11 +118,11 @@ export function computeTopMovers(
       ? ` Net monthly run-rate impact: ${runRateImpact > 0 ? '+' : ''}${(runRateImpact / 1e6).toFixed(1)}M requests.`
       : '';
     if (rankChange > 0) {
-      highlight = `Climbed ${rankChange} position${rankChange > 1 ? 's' : ''} to #${site.rank}. Traffic ${trafficDelta >= 0 ? 'up' : 'down'} ${Math.abs(trafficDelta).toFixed(1)}% at ${site.baseline}/mo.${impactFormatted}`;
+      highlight = `Climbed ${rankChange} position${rankChange > 1 ? 's' : ''} to #${site.rank}. Traffic ${trafficDelta >= 0 ? 'up' : 'down'} ${Math.abs(trafficDelta).toFixed(1)}% at ${stripMonthlySuffix(site.baseline)}/mo.${impactFormatted}`;
     } else if (rankChange < 0) {
       highlight = `Dropped ${Math.abs(rankChange)} position${Math.abs(rankChange) > 1 ? 's' : ''} to #${site.rank}. Traffic shifted ${trafficDelta >= 0 ? '+' : ''}${trafficDelta.toFixed(1)}%.${impactFormatted}`;
     } else {
-      highlight = `Currently #${site.rank} - ${site.baseline} monthly visits.${impactFormatted}`;
+      highlight = `Currently #${site.rank} - ${stripMonthlySuffix(site.baseline)} monthly visits.${impactFormatted}`;
     }
     return {
       site,
@@ -160,7 +164,7 @@ export function generateDynamicStories(
       const categoryLabel = CATEGORY_META[biggestMover.site.category]?.label || biggestMover.site.category;
       stories.push({
         title: `${biggestMover.site.name} surges ${biggestMover.change} positions`,
-        summary: `The ${categoryLabel.toLowerCase()} platform jumped from #${biggestMover.site.rank + biggestMover.change} to #${biggestMover.site.rank} this week, the largest rank improvement across all ${SITE_COUNT} tracked sites. Current traffic sits at ${biggestMover.site.baseline} monthly visits.`,
+        summary: `The ${categoryLabel.toLowerCase()} platform jumped from #${biggestMover.site.rank + biggestMover.change} to #${biggestMover.site.rank} this week, the largest rank improvement across all ${SITE_COUNT} tracked sites. Current traffic sits at ${stripMonthlySuffix(biggestMover.site.baseline)} monthly visits.`,
         tag: categoryLabel,
         tagColor: CATEGORY_META[biggestMover.site.category]?.color || '#888',
       });
@@ -207,7 +211,7 @@ export function generateDynamicStories(
 
     stories.push({
       title: 'AI platforms command growing internet share',
-      summary: `${aiSites.length} AI platforms now account for ${aiSharePercent}% of all tracked web traffic. ${topAi.name} leads the category at #${topAi.rank} with ${topAi.baseline} monthly visits.`,
+      summary: `${aiSites.length} AI platforms now account for ${aiSharePercent}% of all tracked web traffic. ${topAi.name} leads the category at #${topAi.rank} with ${stripMonthlySuffix(topAi.baseline)} monthly visits.`,
       tag: 'AI',
       tagColor: '#10a37f',
     });

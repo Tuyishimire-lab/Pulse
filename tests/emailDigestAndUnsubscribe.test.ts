@@ -1,8 +1,13 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildDigestSubject,
   buildUnsubscribeUrl,
   createUnsubscribeToken,
+  formatDigestDate,
+  formatMonthlyBaseline,
+  renderWeeklyDigestHtml,
+  renderWeeklyDigestText,
   sendWeeklyDigestBatch,
   verifyUnsubscribeToken,
 } from '../src/lib/emailDigest';
@@ -116,6 +121,85 @@ describe('Weekly digest Resend guardrails (emailDigest.ts)', () => {
       if (prevApiKey === undefined) delete env.RESEND_API_KEY;
       else env.RESEND_API_KEY = prevApiKey;
     }
+  });
+});
+
+describe('Weekly digest rendering, units, and styling (emailDigest.ts)', () => {
+  it('formats dates, subjects, /mo units, mover links, and semantic trend colors cleanly', () => {
+    const report = makeMinimalReport();
+    report.publishedDate = '2026-11-30T00:00:00.000Z';
+    report.trafficChangePercent = 0;
+    report.aiSearchConvergence.aiGrowthPercent = -0.1;
+    report.regionalSpotlight = {
+      region: 'Western Sovereign Transit & Cloud Infrastructure (115 Countries)',
+      keyDriver: 'Spotify Sovereign Dominance Across Regional Markets',
+      growthRate: '-1.5% WoW',
+      detail: 'Regional traffic mix snapshot.',
+    };
+    report.topMovers = [
+      {
+        site: {
+          id: 'suno',
+          name: 'Suno',
+          url: 'https://suno.com',
+          rank: 173,
+          rate: 21,
+          baseline: '55.5M / mo',
+          category: 'ai',
+          color: '#10b981',
+          logo: 'S',
+        },
+        highlight: 'Climbed 4 positions to #173. Traffic up 10.5% at 55.5M / mo/mo.',
+        rankChange: 4,
+        trafficDelta: 10.5,
+        confidence: { tier: 'Modeled', marginPercent: 34, label: 'Modeled Velocity (±34%)' },
+      },
+    ];
+    report.stories = [
+      {
+        title: 'Suno surges 4 positions',
+        summary: 'Current traffic sits at 55.5M / mo monthly visits.',
+        tag: 'AI',
+        tagColor: '#10b981',
+      },
+    ];
+    report.aiAccessSummary = {
+      knownPolicyCount: 190,
+      trainingBlockRatePct: 38.4,
+      searchAllowRatePct: 84.2,
+      llmsTxtCount: 18,
+      llmsTxtAdoptionPct: 9.5,
+      topBlockedBot: null,
+      topCdn: null,
+      recentChangesCount: 2,
+    };
+
+    assert.equal(formatDigestDate('2026-11-30T00:00:00.000Z'), 'Nov 30, 2026');
+    assert.equal(formatMonthlyBaseline('55.5M / mo'), '55.5M / mo');
+    assert.equal(formatMonthlyBaseline('55.5M / mo / mo'), '55.5M / mo');
+    assert.equal(
+      buildDigestSubject(report),
+      'Pulse Weekly (Week 49, 2026): Suno Leads Top Movers'
+    );
+
+    const html = renderWeeklyDigestHtml(report, 'reader@example.com', 'https://www.pulstraffic.com');
+    const text = renderWeeklyDigestText(report, 'reader@example.com', 'https://www.pulstraffic.com');
+
+    assert.ok(html.includes('WEEK 49 &middot; Nov 30, 2026'));
+    assert.equal(html.includes('T00:00:00.000Z'), false);
+    assert.equal(html.includes('/ mo / mo'), false);
+    assert.equal(html.includes('/ mo/mo'), false);
+    assert.equal(html.includes('/ mo monthly visits'), false);
+    assert.ok(html.includes('https://www.pulstraffic.com/sites/suno'));
+    assert.ok(html.includes('color: #475569;'));
+    assert.ok(html.includes('>0.0%<') || html.includes('0.0%'));
+    assert.ok(html.includes('color: #dc2626; white-space: nowrap;'));
+    assert.ok(html.includes('-0.1% AI WoW'));
+    assert.ok(html.includes('Pulse Traffic Index (PTI v3.0)'));
+    assert.ok(html.includes('AI Crawler Openness Snapshot'));
+
+    assert.ok(text.includes('Week 49, 2026 (Nov 30, 2026)'));
+    assert.equal(text.includes('/ mo/mo'), false);
   });
 });
 

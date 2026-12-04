@@ -80,6 +80,45 @@ export function buildUnsubscribeUrl(recipientEmail: string, appUrl?: string): st
   return `${baseUrl}/api/newsletter/subscribe?email=${encodeURIComponent(normalized)}&token=${token}`;
 }
 
+const DIGEST_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/**
+ * Formats ISO dates cleanly in UTC (e.g. "2026-11-30T00:00:00.000Z" -> "Nov 30, 2026").
+ */
+export function formatDigestDate(isoOrDate: string): string {
+  if (!isoOrDate) return '';
+  const d = new Date(isoOrDate);
+  if (Number.isNaN(d.getTime())) {
+    return isoOrDate;
+  }
+  return `${DIGEST_MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
+}
+
+/**
+ * Normalizes a monthly volume label so it displays exactly one " / mo" suffix.
+ */
+export function formatMonthlyBaseline(baseline: string): string {
+  const clean = (baseline || '').replace(/\s*\/\s*mo(?:\s*\/\s*mo)*/gi, '').trim();
+  return clean ? `${clean} / mo` : 'N/A';
+}
+
+function sanitizeMonthlyCopy(copy: string): string {
+  return (copy || '')
+    .replace(/(\s*\/\s*mo)+/gi, '/mo')
+    .replace(/\/mo\s+monthly\s+visits/gi, ' monthly visits');
+}
+
+/**
+ * Builds a concise, non-redundant weekly email subject line.
+ */
+export function buildDigestSubject(report: WeeklyReport): string {
+  const lead = report.topMovers?.[0];
+  if (lead && lead.rankChange !== 0) {
+    return `Pulse Weekly (Week ${report.weekNumber}, ${report.year}): ${lead.site.name} Leads Top Movers`;
+  }
+  return `Pulse Weekly (Week ${report.weekNumber}, ${report.year}): Global Traffic & AI Brief`;
+}
+
 /**
  * Compiles an executive, responsive HTML email for the weekly digest.
  * Optimized for desktop and mobile email clients with fluid grid rules.
@@ -93,6 +132,27 @@ export function renderWeeklyDigestHtml(
   const resolvedAppUrl = appUrl.replace(/\/$/, '');
   const reportUrl = `${resolvedAppUrl}/report/${report.slug}`;
   const unsubscribeUrl = buildUnsubscribeUrl(recipientEmail, resolvedAppUrl);
+  const formattedDate = formatDigestDate(report.publishedDate);
+
+  const rawTrend = Number((report.trafficChangePercent ?? 0).toFixed(1));
+  const trendVal = rawTrend === 0 ? 0 : rawTrend;
+  const trendColor = trendVal > 0 ? '#10b981' : trendVal < 0 ? '#dc2626' : '#475569';
+  const trendLabel = trendVal > 0 ? `+${trendVal.toFixed(1)}%` : `${trendVal.toFixed(1)}%`;
+
+  const rawAiGrowth = Number((report.aiSearchConvergence?.aiGrowthPercent ?? 0).toFixed(1));
+  const aiGrowthVal = rawAiGrowth === 0 ? 0 : rawAiGrowth;
+  const aiGrowthColor = aiGrowthVal > 0 ? '#059669' : aiGrowthVal < 0 ? '#dc2626' : '#64748b';
+  const aiGrowthLabel =
+    aiGrowthVal > 0
+      ? `+${aiGrowthVal.toFixed(1)}% AI WoW`
+      : `${aiGrowthVal.toFixed(1)}% AI WoW`;
+
+  const regionalGrowth = (report.regionalSpotlight?.growthRate || '').trim();
+  const regionalColor = regionalGrowth.startsWith('-')
+    ? '#dc2626'
+    : regionalGrowth.startsWith('+')
+      ? '#059669'
+      : '#475569';
 
   // Top movers list: clean, airy rows with responsive wrapping
   const topMoversList = (report.topMovers || []).slice(0, 5).map((mover, idx) => {
@@ -101,8 +161,12 @@ export function renderWeeklyDigestHtml(
     const badgeColor = isUp ? '#059669' : isDown ? '#dc2626' : '#64748b';
     const badgeBg = isUp ? '#ecfdf5' : isDown ? '#fef2f2' : '#f1f5f9';
     const changeLabel = isUp ? `+${mover.rankChange}` : isDown ? `${mover.rankChange}` : '0';
-    const trafficChange = mover.trafficDelta > 0 ? `+${mover.trafficDelta.toFixed(1)}%` : `${mover.trafficDelta.toFixed(1)}%`;
+    const rawDelta = Number((mover.trafficDelta ?? 0).toFixed(1));
+    const deltaVal = rawDelta === 0 ? 0 : rawDelta;
+    const trafficChange = deltaVal > 0 ? `+${deltaVal.toFixed(1)}%` : `${deltaVal.toFixed(1)}%`;
+    const deltaColor = deltaVal > 0 ? '#059669' : deltaVal < 0 ? '#dc2626' : '#64748b';
     const isLast = idx === Math.min(4, (report.topMovers || []).length - 1);
+    const siteProfileUrl = `${resolvedAppUrl}/sites/${encodeURIComponent(mover.site.id)}`;
 
     return `
       <div style="padding: 13px 0; ${isLast ? '' : 'border-bottom: 1px solid #f1f5f9;'}">
@@ -115,22 +179,22 @@ export function renderWeeklyDigestHtml(
             </td>
             <td valign="top" style="padding-left: 8px; padding-right: 8px;">
               <div>
-                <a href="${mover.site.url}" style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 15px; font-weight: 700; color: #0f172a; text-decoration: none;">
+                <a href="${siteProfileUrl}" style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 15px; font-weight: 700; color: #0f172a; text-decoration: none;">
                   ${mover.site.name}
                 </a>
                 <span style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 12px; color: #64748b; margin-left: 6px;">
-                  ${mover.site.baseline} / mo
+                  ${formatMonthlyBaseline(mover.site.baseline)}
                 </span>
                 <span style="display: inline-block; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 10px; font-weight: 600; color: #64748b; background-color: #f1f5f9; padding: 1px 6px; border-radius: 4px; margin-left: 6px;">
                   ${mover.confidence?.label || 'Modeled'}
                 </span>
               </div>
               <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 13px; color: #475569; line-height: 1.4; margin-top: 3px;">
-                ${mover.highlight}
+                ${sanitizeMonthlyCopy(mover.highlight)}
               </div>
             </td>
             <td width="64" align="right" valign="top">
-              <span style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 13px; font-weight: 700; color: ${mover.trafficDelta >= 0 ? '#10b981' : '#dc2626'}; white-space: nowrap;">
+              <span style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 13px; font-weight: 700; color: ${deltaColor}; white-space: nowrap;">
                 ${trafficChange}
               </span>
             </td>
@@ -196,11 +260,57 @@ export function renderWeeklyDigestHtml(
           ${story.title}
         </div>
         <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 14px; color: #334155; line-height: 1.55;">
-          ${story.summary}
+          ${sanitizeMonthlyCopy(story.summary)}
         </div>
       </div>
     `;
   }).join('');
+
+  const aiAccessHtml =
+    report.aiAccessSummary && report.aiAccessSummary.knownPolicyCount > 0
+      ? `
+          <!-- AI Crawler Openness Strip -->
+          <tr>
+            <td class="email-pad" style="padding: 0 28px 24px 28px;">
+              <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b; margin-bottom: 8px;">
+                AI Crawler Openness Snapshot
+              </div>
+              <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 18px;">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                  <tr>
+                    <td class="stat-stack" width="33%" align="center" style="padding: 4px 6px;">
+                      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b;">
+                        Training Blocked
+                      </div>
+                      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 16px; font-weight: 800; color: #0f172a; margin-top: 2px;">
+                        ${report.aiAccessSummary.trainingBlockRatePct}%
+                      </div>
+                    </td>
+                    <td class="stat-stack" width="33%" align="center" style="padding: 4px 6px;">
+                      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b;">
+                        Search Bots Allowed
+                      </div>
+                      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 16px; font-weight: 800; color: #059669; margin-top: 2px;">
+                        ${report.aiAccessSummary.searchAllowRatePct}%
+                      </div>
+                    </td>
+                    <td class="stat-stack" width="33%" align="center" style="padding: 4px 6px;">
+                      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b;">
+                        /llms.txt Adoption
+                      </div>
+                      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 16px; font-weight: 800; color: #0284c7; margin-top: 2px;">
+                        ${report.aiAccessSummary.llmsTxtAdoptionPct}%
+                      </div>
+                    </td>
+                  </tr>
+                </table>
+                <div style="margin-top: 10px; padding-top: 8px; border-top: 1px dashed #cbd5e1; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 11px; color: #64748b; text-align: center;">
+                  ${report.aiAccessSummary.knownPolicyCount} verified RFC 9309 policies monitored on <a href="${resolvedAppUrl}/ai-index" style="color: #0284c7; font-weight: 700; text-decoration: none;">Pulse AI Crawler Index &rarr;</a>
+                </div>
+              </div>
+            </td>
+          </tr>`
+      : '';
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -278,7 +388,7 @@ export function renderWeeklyDigestHtml(
                   </td>
                   <td align="right">
                     <span style="display: inline-block; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 11px; font-weight: 600; color: #64748b; background-color: #f1f5f9; padding: 3px 9px; border-radius: 20px;">
-                      ${report.slug.toUpperCase()} : ${report.publishedDate}
+                      WEEK ${report.weekNumber} &middot; ${formattedDate}
                     </span>
                   </td>
                 </tr>
@@ -328,8 +438,8 @@ export function renderWeeklyDigestHtml(
                     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b;">
                       7-Day Trend
                     </div>
-                    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 19px; font-weight: 800; color: ${report.trafficChangePercent >= 0 ? '#10b981' : '#dc2626'}; margin-top: 3px;">
-                      ${report.trafficChangePercent >= 0 ? '+' : ''}${report.trafficChangePercent.toFixed(1)}%
+                    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 19px; font-weight: 800; color: ${trendColor}; margin-top: 3px;">
+                      ${trendLabel}
                     </div>
                   </td>
                 </tr>
@@ -351,9 +461,9 @@ export function renderWeeklyDigestHtml(
                         Search &amp; AI Convergence Ratio: <span style="color: #10b981;">${report.aiSearchConvergence?.ratioPercent || 0}%</span>
                       </div>
                     </td>
-                    <td align="right" valign="top">
-                      <span style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 12px; font-weight: 700; color: #10b981;">
-                        ${(report.aiSearchConvergence?.aiGrowthPercent ?? 0) >= 0 ? '+' : ''}${report.aiSearchConvergence?.aiGrowthPercent || 0}% AI WoW
+                    <td align="right" valign="top" style="padding-left: 12px;">
+                      <span style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 12px; font-weight: 700; color: ${aiGrowthColor}; white-space: nowrap;">
+                        ${aiGrowthLabel}
                       </span>
                     </td>
                   </tr>
@@ -397,20 +507,26 @@ export function renderWeeklyDigestHtml(
               <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 15px 18px;">
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                   <tr>
-                    <td style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 13px; font-weight: 700; color: #0f172a;">
-                      ${report.regionalSpotlight?.region || 'Global Markets'} : ${report.regionalSpotlight?.keyDriver || 'Velocity Growth'}
+                    <td valign="top">
+                      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #0284c7; margin-bottom: 3px;">
+                        ${report.regionalSpotlight?.region || 'Global Markets'}
+                      </div>
+                      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 13px; font-weight: 700; color: #0f172a; line-height: 1.35;">
+                        ${report.regionalSpotlight?.keyDriver || 'Velocity Growth'}
+                      </div>
                     </td>
-                    <td align="right" style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 12px; font-weight: 700; color: ${(report.regionalSpotlight?.growthRate || '').startsWith('-') ? '#ef4444' : '#10b981'};">
-                      ${report.regionalSpotlight?.growthRate || ''}
+                    <td align="right" valign="top" style="padding-left: 12px; white-space: nowrap; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 12px; font-weight: 700; color: ${regionalColor};">
+                      ${regionalGrowth}
                     </td>
                   </tr>
                 </table>
-                <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 12px; color: #475569; line-height: 1.45; margin-top: 5px;">
+                <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 12px; color: #475569; line-height: 1.45; margin-top: 6px;">
                   ${report.regionalSpotlight?.detail || ''}
                 </div>
               </div>
             </td>
           </tr>
+${aiAccessHtml}
 
           <!-- Executive Highlights Section -->
           <tr>
@@ -435,7 +551,7 @@ export function renderWeeklyDigestHtml(
               <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 12px; color: #64748b; line-height: 1.5;">
                 You received this weekly briefing because you subscribed to the Pulse Weekly Traffic Digest.
                 <br>
-                Pulse Traffic Intelligence : Global Domain Analytics &amp; Velocity Tracker
+                Pulse Traffic Index (PTI v3.0) &middot; Open Global Web &amp; AI Observatory
               </div>
               <div style="margin-top: 8px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 11px;">
                 <a href="${unsubscribeUrl}" style="color: #94a3b8; text-decoration: underline;">
@@ -464,19 +580,23 @@ export function renderWeeklyDigestText(
   const resolvedAppUrl = appUrl.replace(/\/$/, '');
   const reportUrl = `${resolvedAppUrl}/report/${report.slug}`;
   const unsubscribeUrl = buildUnsubscribeUrl(recipientEmail, resolvedAppUrl);
+  const formattedDate = formatDigestDate(report.publishedDate);
+  const rawTrend = Number((report.trafficChangePercent ?? 0).toFixed(1));
+  const trendVal = rawTrend === 0 ? 0 : rawTrend;
+  const trendLabel = trendVal > 0 ? `+${trendVal.toFixed(1)}%` : `${trendVal.toFixed(1)}%`;
 
   const moversText = (report.topMovers || []).slice(0, 5).map((m) => {
     const shift = m.rankChange > 0 ? `+${m.rankChange}` : `${m.rankChange}`;
     const conf = m.confidence?.label ? ` [${m.confidence.label}]` : '';
-    return `- ${m.site.name}: Rank ${shift}, Traffic ${m.trafficDelta >= 0 ? '+' : ''}${m.trafficDelta.toFixed(1)}%${conf} (${m.highlight})`;
+    return `- ${m.site.name} (${formatMonthlyBaseline(m.site.baseline)}): Rank ${shift}, Traffic ${m.trafficDelta >= 0 ? '+' : ''}${m.trafficDelta.toFixed(1)}%${conf} (${sanitizeMonthlyCopy(m.highlight)})`;
   }).join('\n');
 
   const storiesText = (report.stories || []).slice(0, 2).map((s) => {
-    return `[${s.tag.toUpperCase()}] ${s.title}\n${s.summary}\n`;
+    return `[${s.tag.toUpperCase()}] ${s.title}\n${sanitizeMonthlyCopy(s.summary)}\n`;
   }).join('\n');
 
   return `PULSE WEEKLY TRAFFIC DIGEST
-Week: ${report.slug} (${report.publishedDate})
+Week ${report.weekNumber}, ${report.year} (${formattedDate})
 --------------------------------------------------
 ${report.headline}
 ${report.subheadline}
@@ -484,7 +604,7 @@ ${report.subheadline}
 GLOBAL METRICS:
 - Internet Health: ${report.internetHealthScore} / 100 (${report.healthContext?.statusBand || 'Nominal'}, 8-wk avg: ${report.healthContext?.historicalAverage || 76})
 - Top Sites Total Velocity: ${report.totalTopSitesVisitsPerSec.toLocaleString()} req/s
-- 7-Day Trend: ${report.trafficChangePercent >= 0 ? '+' : ''}${report.trafficChangePercent.toFixed(1)}%
+- 7-Day Trend: ${trendLabel}
 
 SEARCH & AI CONVERGENCE:
 - AI-to-Search Ratio: ${report.aiSearchConvergence?.ratioPercent || 0}%
@@ -524,7 +644,7 @@ export async function sendWeeklyDigestEmail(
   const unsubscribeUrl = buildUnsubscribeUrl(recipientEmail, resolvedAppUrl);
   const html = renderWeeklyDigestHtml(report, recipientEmail, resolvedAppUrl);
   const text = renderWeeklyDigestText(report, recipientEmail, resolvedAppUrl);
-  const subject = `Pulse Weekly Digest: ${report.headline}`;
+  const subject = buildDigestSubject(report);
 
   if (!apiKey) {
     if (process.env.NODE_ENV === 'production') {
@@ -635,7 +755,7 @@ export async function sendWeeklyDigestBatch(
   const resolvedAppUrl = (appUrl || getAppBaseUrl()).replace(/\/$/, '');
   const apiKey = process.env.RESEND_API_KEY;
   const fromEmail = fromOverride || process.env.EMAIL_FROM || 'Pulse Intelligence <digest@pulstraffic.com>';
-  const subject = `Pulse Weekly Digest: ${report.headline}`;
+  const subject = buildDigestSubject(report);
 
   if (!recipientEmails || recipientEmails.length === 0) {
     return {
