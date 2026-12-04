@@ -70,6 +70,9 @@ export default function DashboardConsole({
     }
   };
   const [now, setNow] = React.useState<number>(0);
+  const [exportOpen, setExportOpen] = React.useState(false);
+  const exportMenuRef = React.useRef<HTMLDivElement>(null);
+
   React.useEffect(() => {
     const timer = setTimeout(() => setNow(Date.now()), 0);
     const interval = setInterval(() => setNow(Date.now()), 60_000);
@@ -78,6 +81,24 @@ export default function DashboardConsole({
       clearInterval(interval);
     };
   }, []);
+
+  React.useEffect(() => {
+    if (!exportOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(e.target as Node)) {
+        setExportOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setExportOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [exportOpen]);
 
   // Derive human-readable sync label
   // Cron interval = 6h. Stale = >13h (2× interval + 1h buffer).
@@ -101,39 +122,12 @@ export default function DashboardConsole({
 
   return (
     <div className="dashboard-console animate-fadeIn">
-      {/* Sync status pill */}
-      {syncLabel && (
-        <div className="flex items-center gap-1.5 mb-2 text-[10px] font-semibold">
-          <span
-            className="inline-block w-1.5 h-1.5 rounded-full"
-            style={{
-              backgroundColor:
-                syncLabel.state === 'frozen' ? '#ef4444'
-                : '#4ade80',
-            }}
-          />
-          <span
-            style={{
-              color:
-                syncLabel.state === 'frozen' ? '#ef4444'
-                : '#4ade80',
-            }}
-          >
-            {syncLabel.state === 'frozen' ? 'Estimates Frozen' : 'Index Live'}
-          </span>
-          <span className="text-[#6d8196]">
-            {syncLabel.state === 'frozen'
-              ? `· last sync ${syncLabel.text}`
-              : `· PTI synced ${syncLabel.text}`}
-          </span>
-        </div>
-      )}
       {/* Top Row: Search & View Layout Toggling */}
       <div className="console-nav-row">
         <div className="search-wrapper">
           <input
             type="text"
-            placeholder={`Search ${SITE_COUNT} domains…`}
+            placeholder={`Filter ${SITE_COUNT} ranked platforms...`}
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             className="search-input"
@@ -278,25 +272,75 @@ export default function DashboardConsole({
         )}
 
         {filteredSites && filteredSites.length > 0 && (
-          <div className="flex items-center gap-1.5 flex-wrap">
+          <div className="relative" ref={exportMenuRef}>
             <button
-              className="action-btn action-btn-secondary"
-              onClick={() => exportSitesToCsv(filteredSites)}
+              type="button"
+              className={`action-btn action-btn-secondary ${exportOpen ? 'active' : ''}`}
+              onClick={() => setExportOpen((prev) => !prev)}
+              aria-expanded={exportOpen}
+              aria-haspopup="menu"
             >
-              <span>Export CSV</span>
+              <span>Export</span>
               <svg className="w-3 h-3 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
               </svg>
             </button>
-            <button
-              className="action-btn action-btn-secondary"
-              onClick={() => exportSitesToJson(filteredSites)}
+            {exportOpen && (
+              <div
+                role="menu"
+                className="absolute left-0 mt-1.5 w-40 rounded-xl border border-white/10 bg-[#0b1220]/95 p-1 shadow-2xl backdrop-blur-md z-30 flex flex-col gap-0.5"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    exportSitesToCsv(filteredSites);
+                    setExportOpen(false);
+                  }}
+                  className="w-full text-left px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-200 hover:bg-white/[0.08] hover:text-white transition-colors"
+                >
+                  Download CSV
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    exportSitesToJson(filteredSites);
+                    setExportOpen(false);
+                  }}
+                  className="w-full text-left px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-200 hover:bg-white/[0.08] hover:text-white transition-colors"
+                >
+                  Download JSON
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {syncLabel && (
+          <div className="ml-auto flex items-center gap-1.5 text-[10px] font-semibold whitespace-nowrap">
+            <span
+              className="inline-block w-1.5 h-1.5 rounded-full"
+              style={{
+                backgroundColor:
+                  syncLabel.state === 'frozen' ? '#ef4444'
+                  : '#4ade80',
+              }}
+            />
+            <span
+              style={{
+                color:
+                  syncLabel.state === 'frozen' ? '#ef4444'
+                  : '#4ade80',
+              }}
             >
-              <span>Export JSON</span>
-              <svg className="w-3 h-3 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 14l-7 7m0 0l-7-7m7 7V3" />
-              </svg>
-            </button>
+              {syncLabel.state === 'frozen' ? 'Estimates Frozen' : 'Index Live'}
+            </span>
+            <span className="text-[#6d8196]">
+              {syncLabel.state === 'frozen'
+                ? `· last sync ${syncLabel.text}`
+                : `· PTI synced ${syncLabel.text}`}
+            </span>
           </div>
         )}
       </div>

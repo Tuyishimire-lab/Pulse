@@ -2,11 +2,22 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { SiteConfig } from '../data/sites';
+import { SiteConfig, CATEGORIES } from '../data/sites';
 import FaviconImage from './ui/FaviconImage';
 import VisitsCounter from './ui/VisitsCounter';
 import RankSparkline from './ui/RankSparkline';
 import Pagination from './ui/Pagination';
+
+const CATEGORY_LABEL_MAP: Record<string, string> = Object.fromEntries(
+  CATEGORIES.filter((c) => c.id !== 'all').map((c) => [c.id, c.label])
+);
+
+function formatCategoryBadge(category: string): string {
+  return (
+    CATEGORY_LABEL_MAP[category] ??
+    (category ? category.charAt(0).toUpperCase() + category.slice(1) : 'Web')
+  );
+}
 
 interface SiteGridProps {
   displayedSites: SiteConfig[];
@@ -123,20 +134,26 @@ export default function SiteGrid({
                   <span className="rank-badge">{rankLabel} #{getDisplayRank(site)}</span>
                   {(() => {
                     const change = getRankChange(site);
-                    if (change === null || change === 0) return null;
+                    if (change === null) return null;
                     if (change > 0) {
                       return (
                         <span className="text-[10px] font-mono font-semibold px-1 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                           ▲+{change}
                         </span>
                       );
-                    } else {
+                    }
+                    if (change < 0) {
                       return (
                         <span className="text-[10px] font-mono font-semibold px-1 py-0.5 rounded bg-rose-500/10 text-rose-400 border border-rose-500/20">
                           ▼{change}
                         </span>
                       );
                     }
+                    return (
+                      <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-white/[0.04] text-[#7c90a6] border border-white/[0.06]">
+                        Steady
+                      </span>
+                    );
                   })()}
                   {isOutage && (
                     <span className="text-[9px] font-extrabold text-[#ef4444] bg-[#ef4444]/10 border border-[#ef4444]/20 px-1.5 py-0.5 rounded-full uppercase tracking-wider animate-pulse flex items-center gap-0.5 ml-1">
@@ -181,15 +198,20 @@ export default function SiteGrid({
                     Details ↗
                   </Link>
                 </div>
-                <a
-                  href={site.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={(e) => e.stopPropagation()}
-                  className="site-url text-left"
-                >
-                  {site.url.replace('https://', '')}
-                </a>
+                <div className="flex items-center justify-between gap-2 mt-0.5">
+                  <a
+                    href={site.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="site-url text-left truncate"
+                  >
+                    {site.url.replace('https://', '')}
+                  </a>
+                  <span className="flex-shrink-0 text-[10px] font-semibold text-[#8da0b5] bg-white/[0.04] border border-white/[0.06] px-1.5 py-0.5 rounded-md">
+                    {formatCategoryBadge(site.category)}
+                  </span>
+                </div>
               </div>
               <div className="counter-section text-left">
                 <span className="counter-label">VISITS SINCE LANDING</span>
@@ -208,9 +230,12 @@ export default function SiteGrid({
                 </div>
                 <div className="stat-row">
                   <span className="stat-label">Estimated Rate</span>
-                  <span className="stat-val">~{site.rate.toLocaleString('en-US')} / sec</span>
+                  <span className="stat-val">{site.rate.toLocaleString('en-US')} req/s</span>
                 </div>
-                <div className="progress-bar-container">
+                <div
+                  className="progress-bar-container"
+                  title="Log-scaled relative traffic velocity vs. #1 in active view"
+                >
                   <div
                     className="progress-bar-fill"
                     style={{ width: `${getProgressBarWidth(site, maxRate)}%` }}
@@ -358,7 +383,10 @@ export default function SiteGrid({
               </div>
 
               <div className="list-progressbar">
-                <div className="progress-bar-container">
+                <div
+                  className="progress-bar-container"
+                  title="Log-scaled relative traffic velocity vs. #1 in active view"
+                >
                   <div
                     className="progress-bar-fill"
                     style={{ width: `${getProgressBarWidth(site, maxRate)}%` }}

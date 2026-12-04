@@ -208,9 +208,9 @@ body {
 .counters-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
-  gap: 2rem;
+  gap: 1.25rem;
   width: 100%;
-  margin-top: 1.5rem;
+  margin-top: 0.75rem;
 }
 
 /* Cards */
@@ -218,11 +218,11 @@ body {
   background: linear-gradient(135deg, color-mix(in srgb, var(--brand-color) 4%, #08080f) 0%, color-mix(in srgb, var(--brand-color) 1%, #08080f) 100%);
   border: 1px solid rgba(255, 255, 255, 0.05);
   backdrop-filter: blur(20px);
-  border-radius: 20px;
-  padding: 1.6rem;
+  border-radius: 16px;
+  padding: 1.2rem 1.3rem;
   display: flex;
   flex-direction: column;
-  gap: 1.2rem;
+  gap: 0.85rem;
   transition: 
     transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), 
     box-shadow 0.4s cubic-bezier(0.16, 1, 0.3, 1), 
@@ -312,7 +312,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
-  margin: 0.4rem 0;
+  margin: 0.15rem 0;
 }
 
 .counter-label {
@@ -323,7 +323,7 @@ body {
 }
 
 .counter-number {
-  font-size: 2.2rem;
+  font-size: 1.9rem;
   font-weight: 800;
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
@@ -334,9 +334,9 @@ body {
 .card-footer {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
+  gap: 0.45rem;
   border-top: 1px solid rgba(255, 255, 255, 0.05);
-  padding-top: 0.8rem;
+  padding-top: 0.65rem;
   margin-top: auto;
 }
 
@@ -1958,15 +1958,15 @@ body {
   background: rgba(255, 255, 255, 0.02);
   border: 1px solid rgba(255, 255, 255, 0.06);
   border-radius: 16px;
-  padding: 0.8rem 1.25rem;
+  padding: 0.65rem 1rem;
   width: 100%;
   max-width: 1200px;
-  margin-bottom: 1.25rem;
+  margin-bottom: 0.85rem;
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.5rem;
   position: relative;
   z-index: 10;
 }
@@ -1992,7 +1992,7 @@ body {
   gap: 0.5rem;
   width: 100%;
   border-top: 1px solid rgba(255, 255, 255, 0.05);
-  padding-top: 0.5rem;
+  padding-top: 0.4rem;
   flex-wrap: wrap;
 }
 
@@ -2077,7 +2077,7 @@ body {
 .dashboard-console .filter-bar {
   margin: 0 !important;
   border-top: 1px solid rgba(255, 255, 255, 0.05);
-  padding-top: 0.5rem;
+  padding-top: 0.4rem;
   justify-content: flex-start;
   width: 100%;
   flex-wrap: nowrap;
