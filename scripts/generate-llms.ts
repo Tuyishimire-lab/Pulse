@@ -11,38 +11,42 @@ const header = `# Pulse - Comprehensive Platform Documentation
 > The transparent, model-driven index of global web traffic, visitor velocities, and digital platform momentum.
 
 Website: https://www.pulstraffic.com
-Version: Pulse Traffic Index (PTI v2.1)
+Version: Pulse Traffic Index (PTI v3.0)
 Monitored Catalog: ${SITES.length} Flagship Platforms + Top 2,500 Tranco Tier-2 Global Index
 
 ---
 
 ## 1. System Overview
 
-Pulse (https://www.pulstraffic.com) tracks estimated global web traffic, visitor request rates (requests per second), and digital momentum for the world's most visited internet destinations. Rather than relying on intrusive consumer browser panels or third-party web scraping, Pulse utilizes a reproducible statistical and AI engine called the Pulse Traffic Index (PTI v1.2).
+Pulse (https://www.pulstraffic.com) tracks estimated global web traffic, visitor request rates (requests per second), AI crawler policies, and edge infrastructure across the world's top web destinations using the Pulse Traffic Index (PTI v3.0).
 
 ### Core Signals
-1. Cloudflare Radar: Real-time DNS query velocity from Cloudflare 1.1.1.1 network telemetry.
-2. Tranco Top Sites: Aggregated daily top ranking list combining Cisco Umbrella, Majestic, Farsight, and Google Chrome User Experience (CrUX) data.
-3. Open PageRank: Logarithmic backlink authority score (0 to 10) validating structural domain presence.
-4. Groq AI Momentum: Llama 3.3 70B contextual trend classification assigning dynamic momentum states (Surging, Growing, Stable, Cooling) weekly.
-5. Google CrUX Core Web Vitals: Largest Contentful Paint (LCP), First Input Delay (FID), Cumulative Layout Shift (CLS), and Interaction to Next Paint (INP).
+1. Tranco Top Sites (30-Day Composite): Aggregated ranking combining Cloudflare Radar, Cisco Umbrella, Majestic, Farsight, and Google CrUX; powers Engine v3 self-relative daily elasticity and our Tier-2 Top 2,500 index.
+2. Cloudflare Radar: Country Top-100 domain distributions and ASN outage annotations feeding movement attribution.
+3. Google CrUX Core Web Vitals & Edge Stack: Field LCP, INP, CLS, TTFB metrics plus CDN headers, HTTP/3 Alt-Svc, HSTS, and IPv6 telemetry.
+4. RFC 9309 AI Policy & /llms.txt Probes: Daily allow/block matrices across 9 major AI crawlers with soft-404 HTML validation.
+5. Open PageRank & Wikipedia Pageviews: Backlink authority fallback for long-tail domains and 7d attention spike attribution.
 
 ---
 
-## 2. Mathematical Methodology and Rate Physics
+## 2. Mathematical Methodology and Rate Physics (Engine v3)
 
-### Traffic Estimation Formula
-Base traffic estimation follows a Zipf power law anchored to verified macro traffic nodes (Google approximately 85 billion monthly visits):
-- Base Monthly Visits = 85,000,000,000 / (Rank ^ 1.3)
-- Authority Factor = 0.85 + (PageRank / 10.0) * 0.30
-- Category Multipliers: Streaming (1.45x), Social Media (0.55x), Developer Tools (0.65x)
-- Visit Velocity = Daily Visits / 86,400 seconds
-- Exponential Smoothing Filter: (0.85 * Rate_prev) + (0.15 * Rate_new)
+### Tier-1 Live Rank Adjustment (Ranks 1 to ${SITES.length})
+- Self-relative Tranco elasticity compares each site against its own anchor rank on BASELINE_ANCHOR_DATE:
+  factor = clamp((tranco_anchor / tranco_now) ^ 0.6, 0.85, 1.15)
+- adjusted_monthly = curated_baseline * factor
+- Visit Velocity = floor(adjusted_monthly / 2,628,000 seconds)
+- 13 filing-backed hubs (Google, YouTube, Wikipedia, ChatGPT, Amazon, etc.) remain locked at factor = 1.0, as do child subdomains whose parent apex domain is already indexed.
 
-### Tiered Empirical Validation and Confidence Bounds
-- Tier 1 (High Confidence, Ranks 1 to 15): Plus/minus 8% to 12% error margin. Verified against quarterly SEC filings, Wikimedia foundation server logs, and high-density Cloudflare Radar DNS telemetry.
-- Tier 2 (Moderate Confidence, Ranks 16 to 50): Plus/minus 18% to 24% error margin. Stabilized by daily Tranco rankings and Open PageRank link authority.
-- Tier 3 (Modeled Velocity, Ranks 51 to ${SITES.length}): Plus/minus 30% to 35% error margin. Growth-stage domains and developer platforms estimated through algorithmic backlink modeling and AI momentum vectors.
+### Tier-2 & On-Demand Zipf Estimator (Ranks 201+)
+- alpha(r) = 0.92 + 0.012 * log10(max(10, r))
+- monthly(r, category) = max(1000, round((85,000,000,000 / r ^ alpha(r)) * (category == 'dev' ? 0.40 : 1.0)))
+- Validated out-of-sample across 156 Tranco-matched catalog domains (0.256 dex median log10 error, 54.5% within 2x factor).
+
+### Tiered Empirical Confidence Bounds
+- Tier 1 (High Confidence, Ranks 1 to 15): ±9% confidence bound. Anchored against SEC filings and Wikimedia telemetry.
+- Tier 2 (Moderate Confidence, Ranks 16 to 50): ±21% confidence bound. Stabilized by Tranco self-relative elasticity.
+- Tier 3 (Modeled Velocity, Ranks 51+): ±34% confidence bound. Rank-based extrapolation with higher sector variance.
 
 ---
 

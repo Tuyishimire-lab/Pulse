@@ -418,11 +418,11 @@ export async function getOrAuditDomainProfile(
 
   const effectiveRank = trancoRank ?? oprRes.oprRank;
   const isUnranked = effectiveRank === null || effectiveRank <= 0;
-  const estimatedMonthly = isUnranked ? 1200 : calculateTrafficFromRank(effectiveRank);
+  const category = inferCategory(domain, rootRes.title, rootRes.description);
+  const estimatedMonthly = isUnranked ? 1200 : calculateTrafficFromRank(effectiveRank, category);
   const estimatedRate = estimateRateFromMonthly(estimatedMonthly, isUnranked);
   const baseline = formatBaseline(estimatedMonthly, isUnranked);
   const name = domainToDisplayName(domain, rootRes.title);
-  const category = inferCategory(domain, rootRes.title, rootRes.description);
   const { color, glow } = getBrandColor(domain);
   const logo = name.slice(0, 2).toUpperCase();
   const auditedAt = new Date().toISOString();

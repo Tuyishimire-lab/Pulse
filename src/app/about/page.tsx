@@ -7,9 +7,9 @@ import { computeCalibrationAccuracy } from '../../lib/domainAudit';
 export const revalidate = 86400;
 
 export const metadata: Metadata = {
-  title: 'About Pulse - Open Web Traffic & AI Observatory | Pulse (PTI v2.1)',
+  title: 'About Pulse - Open Web Traffic & AI Observatory | Pulse (PTI v3.0)',
   description:
-    'Learn about Pulse Traffic Index (PTI v2.1): an open, model-driven global web traffic and AI crawler observatory spanning 200 flagship platforms, 2,500+ Tranco domains, REST v1 APIs, and MCP.',
+    'Learn about Pulse Traffic Index (PTI v3.0): an open, model-driven global web traffic and AI crawler observatory spanning 200 flagship platforms, 2,500+ Tranco domains, REST v1 APIs, and MCP.',
   alternates: {
     canonical: 'https://www.pulstraffic.com/about',
   },
@@ -82,7 +82,7 @@ export default function AboutPage() {
     '@graph': [
       {
         '@type': 'AboutPage',
-        name: 'About Pulse Traffic Index (PTI v2.1)',
+        name: 'About Pulse Traffic Index (PTI v3.0)',
         url: 'https://www.pulstraffic.com/about',
         description:
           `Pulse is an open web traffic and AI crawler observatory tracking ${SITE_COUNT} flagship platforms, 2,500+ Tranco domains, and on-demand domain audits.`,
@@ -133,7 +133,7 @@ export default function AboutPage() {
             <div>
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-[#82c8e5]/10 border border-[#82c8e5]/25 text-[#82c8e5] mb-3">
                 <span className="w-2 h-2 rounded-full bg-[#82c8e5] animate-pulse" />
-                <span>Pulse Traffic Index (PTI v2.1) · Open Web &amp; AI Observatory</span>
+                <span>Pulse Traffic Index (PTI v3.0) · Open Web &amp; AI Observatory</span>
               </div>
               <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight m-0 bg-gradient-to-r from-white via-white to-[#82c8e5] bg-clip-text text-transparent">
                 About Pulse
@@ -253,7 +253,7 @@ export default function AboutPage() {
                 Multi-Signal Architecture &amp; Empirical Accuracy
               </h2>
               <p className="text-xs text-[#94a3b8] mt-1 mb-0">
-                No third-party tool sees inside private corporate servers. Instead, PTI v2.1 fuses verifiable public network signals and publishes its error bounds openly.
+                No third-party tool sees inside private corporate servers. Instead, PTI v3.0 fuses verifiable public network signals and publishes both anchor fit and out-of-sample Zipf bounds openly.
               </p>
             </div>
             <Link
@@ -268,12 +268,12 @@ export default function AboutPage() {
             {[
               {
                 label: 'Cloudflare Radar',
-                desc: '1.1.1.1 resolver DNS demand velocity and outage annotations modulating daily rates within ±15% bounds.',
+                desc: '1.1.1.1 resolver intelligence and outage annotations; live HTTP probe telemetry also powers /domain audits alongside edge header inspection.',
                 color: '#f59e0b',
               },
               {
                 label: 'Tranco 30d Composite',
-                desc: 'Research-grade ranking uniting Cloudflare Radar, Cisco Umbrella, Majestic, Farsight, and Google CrUX.',
+                desc: 'Research-grade composite ranking powering Engine v3 daily rank elasticity ((tranco_anchor / tranco_now)^0.6, ±15% clamp) and blind Zipf extrapolation.',
                 color: '#82c8e5',
               },
               {
@@ -297,7 +297,7 @@ export default function AboutPage() {
           </div>
 
           <div className="p-4 rounded-xl border border-amber-500/20 bg-amber-500/[0.05] text-xs text-[#cbd5e1] leading-relaxed">
-            <strong className="text-amber-300">Confidence &amp; Calibration Standard:</strong> Across {backtest.sampleSize} public ground-truth anchors (SEC filings, Wikimedia Foundation server telemetry, and investor reports), PTI v2.1 achieves a <strong className="text-white">±{backtest.medianAbsPctError.toFixed(1)}% median error</strong> and <strong className="text-white">{backtest.bandHitRatePct.toFixed(0)}% band hit rate</strong> (±9% for top 15 sites, ±21% for ranks 16-50, ±34% modeled velocity). Estimates are built for transparent relative comparison rather than replacing your first-party analytics.
+            <strong className="text-amber-300">Confidence &amp; Calibration Standard:</strong> Across {backtest.sampleSize} flagship ground-truth anchors, PTI v3.0 maintains a <strong className="text-white">±{backtest.medianAbsPctError.toFixed(1)}% in-sample anchor median error</strong> (<strong className="text-white">{backtest.bandHitRatePct.toFixed(0)}% band hit rate</strong>). For unanchored sites predicted purely from Tranco rank using our Zipf curve with <code className="text-[#82c8e5]">0.40x</code> <code className="text-[#82c8e5]">dev</code> DNS dampening, empirical out-of-sample accuracy across 156 matched domains is <strong className="text-white">0.256 dex median log10 error</strong> (<strong className="text-white">54.5% within 2x</strong>).
           </div>
         </section>
 

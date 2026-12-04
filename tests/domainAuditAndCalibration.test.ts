@@ -5,11 +5,14 @@ import {
   cleanDomain,
   computeAiOpennessScoreTs,
   computeCalibrationAccuracy,
+  computeOutOfSampleZipfValidation,
   detectEdgeStackFromHeadersTs,
+  DEV_DNS_DAMPENING_FACTOR,
   formatBaseline,
   isValidLlmsTxtTs,
   isValidPublicHostname,
   MODEL_CALIBRATION_BENCHMARKS,
+  OUT_OF_SAMPLE_ZIPF_BENCHMARKS,
   parseRobotsTxtTs,
 } from '../src/lib/domainAudit';
 
@@ -68,12 +71,15 @@ describe('Hostname validation & SSRF protection (domainAudit.ts)', () => {
 });
 
 describe('Traffic curve & RFC 9309 / Edge header parsers (domainAudit.ts)', () => {
-  it('produces strictly monotonically decaying Zipf traffic estimates across ranks', () => {
+  it('produces strictly monotonically decaying Zipf traffic estimates and applies 0.40x dev DNS dampening', () => {
     const ranks = [1, 10, 100, 500, 1000, 2500];
     const estimates = ranks.map((r) => calculateTrafficFromRank(r));
     for (let i = 0; i < estimates.length - 1; i++) {
       assert.ok(estimates[i] > estimates[i + 1], `rank ${ranks[i]} should exceed ${ranks[i + 1]}`);
     }
+    const raw100 = calculateTrafficFromRank(100);
+    const dev100 = calculateTrafficFromRank(100, 'dev');
+    assert.ok(Math.abs(dev100 / raw100 - DEV_DNS_DAMPENING_FACTOR) < 0.01);
     assert.equal(formatBaseline(85_000_000_000), '85.0B / mo');
     assert.equal(formatBaseline(1200, true), '< 2.5K / mo');
   });
@@ -138,7 +144,7 @@ describe('Traffic curve & RFC 9309 / Edge header parsers (domainAudit.ts)', () =
   });
 });
 
-describe('Empirical model calibration backtest (domainAudit.ts)', () => {
+describe('Empirical model calibration backtest & out-of-sample Zipf validation (domainAudit.ts)', () => {
   it('computes deterministic accuracy & confidence-band hit rate across benchmark anchors', () => {
     const summary = computeCalibrationAccuracy(MODEL_CALIBRATION_BENCHMARKS);
     assert.equal(summary.sampleSize, MODEL_CALIBRATION_BENCHMARKS.length);
@@ -148,6 +154,17 @@ describe('Empirical model calibration backtest (domainAudit.ts)', () => {
     for (const row of summary.rows) {
       assert.equal(typeof row.withinConfidenceBand, 'boolean');
       assert.ok(row.absPctError >= 0);
+    }
+  });
+
+  it('computes out-of-sample rank-only Zipf error metrics cleanly across 12 Tranco domains', () => {
+    const oos = computeOutOfSampleZipfValidation(OUT_OF_SAMPLE_ZIPF_BENCHMARKS);
+    assert.equal(oos.sampleSize, 12);
+    assert.ok(oos.medianLog10Dex > 0 && oos.medianLog10Dex < 0.35);
+    assert.ok(oos.within2xPct >= 50);
+    for (const row of oos.rows) {
+      assert.ok(row.predictedMonthly >= 1_000);
+      assert.equal(typeof row.within2x, 'boolean');
     }
   });
 });
