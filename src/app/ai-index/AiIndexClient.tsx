@@ -49,9 +49,56 @@ export default function AiIndexClient({ rows, changes, summary, updatedAt }: Pro
   const [llmsOnly, setLlmsOnly] = useState(false);
   const [focusedBot, setFocusedBot] = useState<string>('all');
   const [currentPage, setCurrentPage] = useState<number>(1);
+  const [copiedSummary, setCopiedSummary] = useState(false);
+  const [digestEmail, setDigestEmail] = useState('');
+  const [digestSubmitting, setDigestSubmitting] = useState(false);
+  const [digestStatus, setDigestStatus] = useState<{ ok: boolean; msg: string } | null>(null);
 
   const topCdn = summary.cdnShare[0];
   const cdnOptions = useMemo(() => summary.cdnShare.map((c) => c.provider), [summary.cdnShare]);
+
+  const handleCopySummary = async () => {
+    const shareText = `Pulse AI Crawler Index audit across ${summary.knownPolicyCount} major websites: ${summary.trainingBlockRatePct.toFixed(1)}% block AI training bots, ${summary.searchAllowRatePct.toFixed(1)}% allow AI search crawlers, and ${summary.llmsTxtAdoptionPct.toFixed(1)}% publish /llms.txt. Explore live data: https://www.pulstraffic.com/ai-index`;
+    try {
+      await navigator.clipboard.writeText(shareText);
+      setCopiedSummary(true);
+      setTimeout(() => setCopiedSummary(false), 2000);
+    } catch {
+      // Clipboard API unavailable
+    }
+  };
+
+  const handleDigestSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = digestEmail.trim();
+    if (!cleaned || digestSubmitting) return;
+    setDigestSubmitting(true);
+    setDigestStatus(null);
+    try {
+      const res = await fetch('/api/newsletter/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: cleaned, source: 'ai_index' }),
+      });
+      const payload = (await res.json()) as { success?: boolean; message?: string };
+      if (res.ok && payload.success) {
+        setDigestStatus({
+          ok: true,
+          msg: payload.message || 'Subscribed to Weekly AI Policy & Traffic Digest.',
+        });
+        setDigestEmail('');
+      } else {
+        setDigestStatus({
+          ok: false,
+          msg: payload.message || 'Could not complete subscription. Please try again.',
+        });
+      }
+    } catch {
+      setDigestStatus({ ok: false, msg: 'Network error. Please try again shortly.' });
+    } finally {
+      setDigestSubmitting(false);
+    }
+  };
 
   // Filter handlers that reset currentPage cleanly
   const handleSearchChange = (value: string) => {
@@ -276,7 +323,14 @@ export default function AiIndexClient({ rows, changes, summary, updatedAt }: Pro
             </div>
 
             <div className="flex flex-col items-start md:items-end gap-2 flex-shrink-0">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={handleCopySummary}
+                  className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#82c8e5]/15 border border-[#82c8e5]/30 hover:bg-[#82c8e5]/25 text-[#82c8e5] transition-all cursor-pointer"
+                >
+                  {copiedSummary ? 'Copied Summary ✓' : 'Copy Shareable Summary'}
+                </button>
                 <a
                   href="/api/ai-index"
                   target="_blank"
@@ -515,6 +569,44 @@ export default function AiIndexClient({ rows, changes, summary, updatedAt }: Pro
               </div>
             )}
           </div>
+        </section>
+
+        {/* Weekly AI Policy & Traffic Digest Subscribe Strip */}
+        <section className="p-4 sm:p-5 rounded-2xl bg-white/[0.02] border border-white/[0.08] flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+          <div className="space-y-1 max-w-xl">
+            <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#82c8e5]">
+              Monday Intelligence Briefing
+            </div>
+            <h3 className="text-sm sm:text-base font-extrabold text-white m-0">
+              Weekly AI Policy &amp; Traffic Digest
+            </h3>
+            <p className="text-xs text-[#94a3b8] m-0">
+              Get top global movers, robots.txt AI crawler shifts, and /llms.txt adoption stats delivered every Monday.
+            </p>
+            {digestStatus && (
+              <p className={`text-xs m-0 pt-1 ${digestStatus.ok ? 'text-emerald-400' : 'text-rose-400'}`}>
+                {digestStatus.msg}
+              </p>
+            )}
+          </div>
+
+          <form onSubmit={handleDigestSubmit} className="flex items-center gap-2 w-full md:max-w-sm flex-shrink-0">
+            <input
+              type="email"
+              required
+              value={digestEmail}
+              onChange={(e) => setDigestEmail(e.target.value)}
+              placeholder="you@company.com"
+              className="flex-1 px-3.5 py-2 rounded-xl bg-[#040712] border border-white/15 focus:border-[#82c8e5]/60 focus:outline-none text-xs text-white"
+            />
+            <button
+              type="submit"
+              disabled={digestSubmitting}
+              className="px-4 py-2 rounded-xl bg-white hover:bg-slate-200 disabled:opacity-50 text-[#02020a] text-xs font-bold transition-all cursor-pointer whitespace-nowrap"
+            >
+              {digestSubmitting ? 'Joining...' : 'Subscribe'}
+            </button>
+          </form>
         </section>
 
         {/* Contextual CiteRoute GEO Strip */}

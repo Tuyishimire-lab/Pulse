@@ -306,6 +306,8 @@ export default function SiteDetailModal({
     webVitals: Record<string, unknown> | null;
     wikiViews: Record<string, unknown> | null;
     security: Record<string, unknown> | null;
+    aiPolicy?: Record<string, unknown> | null;
+    edgeStack?: Record<string, unknown> | null;
   } | null>(null);
 
   React.useEffect(() => {
@@ -450,23 +452,126 @@ export default function SiteDetailModal({
             </div>
           </div>
 
-          {/* Stat boxes */}
+          {/* Stat boxes: Real Telemetry (CrUX Field + RFC 9309 AI Policy + Live Counter) */}
           <div className="modal-stats-grid text-left">
-            <div className="modal-stat-box">
-              <span className="modal-stat-label">Bounce Rate <span className="text-[10px] font-semibold text-[#82c8e5]/70 bg-[#82c8e5]/10 px-1.5 py-0.5 rounded-full ml-1">PTI model</span></span>
-              <span className="modal-stat-value">{details.bounceRate}</span>
-            </div>
-            <div className="modal-stat-box">
-              <span className="modal-stat-label">Avg Visit Duration <span className="text-[10px] font-semibold text-[#82c8e5]/70 bg-[#82c8e5]/10 px-1.5 py-0.5 rounded-full ml-1">PTI model</span></span>
-              <span className="modal-stat-value">{details.visitDuration}</span>
-            </div>
+            {(() => {
+              const lcpRaw = enrichment?.webVitals?.lcp_p75;
+              const lcpNum = typeof lcpRaw === 'number' ? lcpRaw : Number(lcpRaw);
+              const cwvGrade =
+                typeof enrichment?.webVitals?.cwv_grade === 'string'
+                  ? enrichment.webVitals.cwv_grade
+                  : null;
+              const hasCrux = Number.isFinite(lcpNum) && lcpNum > 0;
+
+              return (
+                <div className="modal-stat-box">
+                  <span className="modal-stat-label">
+                    {hasCrux ? 'Core Web Vitals' : 'Baseline Traffic'}{' '}
+                    <span
+                      className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ml-1 ${
+                        hasCrux
+                          ? 'text-emerald-300 bg-emerald-500/10'
+                          : 'text-[#82c8e5]/70 bg-[#82c8e5]/10'
+                      }`}
+                    >
+                      {hasCrux ? 'CrUX Field' : 'PTI v3.0'}
+                    </span>
+                  </span>
+                  <span className="modal-stat-value flex items-center gap-2">
+                    {hasCrux ? `${(lcpNum / 1000).toFixed(1)}s LCP` : site.baseline}
+                    {hasCrux && cwvGrade && (
+                      <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-white/[0.06] text-[#82c8e5]">
+                        Grade {cwvGrade}
+                      </span>
+                    )}
+                  </span>
+                </div>
+              );
+            })()}
+
+            {(() => {
+              const policyTier =
+                typeof enrichment?.aiPolicy?.policy_tier === 'string'
+                  ? enrichment.aiPolicy.policy_tier
+                  : null;
+              const scoreRaw = enrichment?.aiPolicy?.ai_openness_score;
+              const aiScore = typeof scoreRaw === 'number' ? scoreRaw : Number(scoreRaw);
+              const hasLlmsTxt = Boolean(enrichment?.aiPolicy?.llms_txt_present);
+              const hasAiPolicy = Boolean(policyTier && Number.isFinite(aiScore));
+
+              return (
+                <div className="modal-stat-box">
+                  <span className="modal-stat-label">
+                    {hasAiPolicy ? 'AI Crawler Policy' : 'Global Rank'}{' '}
+                    <span
+                      className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ml-1 ${
+                        hasAiPolicy
+                          ? 'text-emerald-300 bg-emerald-500/10'
+                          : 'text-[#82c8e5]/70 bg-[#82c8e5]/10'
+                      }`}
+                    >
+                      {hasAiPolicy ? 'RFC 9309' : 'Engine v3'}
+                    </span>
+                  </span>
+                  <span className="modal-stat-value flex items-center gap-1.5 flex-wrap">
+                    {hasAiPolicy ? (
+                      <>
+                        <span>{aiScore}/100</span>
+                        <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-white/[0.06] text-white/80">
+                          {policyTier}
+                        </span>
+                        {hasLlmsTxt && (
+                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#82c8e5]/15 text-[#82c8e5]">
+                            /llms.txt
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      `#${site.rank}`
+                    )}
+                  </span>
+                </div>
+              );
+            })()}
+
             <div className="modal-stat-box">
               <span className="modal-stat-label">Visits Since Landing</span>
               <span className="modal-stat-value glow-ticker">
                 <VisitsCounter rate={site.rate} pageLoadTime={pageLoadTime} />
               </span>
+              <span className="text-[10px] font-mono text-[#6d8196] mt-0.5 block">
+                {site.rate.toLocaleString('en-US')} req/s
+              </span>
             </div>
           </div>
+
+          {enrichment?.edgeStack && (
+            <div className="flex items-center justify-between flex-wrap gap-2 px-3.5 py-2.5 rounded-xl bg-white/[0.02] border border-white/[0.06] mb-5 text-[11px]">
+              <span className="text-[#6d8196] font-bold uppercase tracking-wider text-[10px]">
+                Edge Telemetry
+              </span>
+              <div className="flex items-center gap-2 flex-wrap font-mono">
+                <span className="px-2 py-0.5 rounded bg-white/[0.04] text-[#82c8e5] border border-white/[0.06]">
+                  CDN: {String(enrichment.edgeStack.cdn_provider ?? 'Origin')}
+                </span>
+                {Boolean(enrichment.edgeStack.http3_supported) && (
+                  <span className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
+                    HTTP/3
+                  </span>
+                )}
+                {Boolean(enrichment.edgeStack.hsts_enabled) && (
+                  <span className="px-2 py-0.5 rounded bg-blue-500/10 text-blue-300 border border-blue-500/20">
+                    HSTS
+                  </span>
+                )}
+                {Boolean(enrichment.edgeStack.ipv6_supported) && (
+                  <span className="px-2 py-0.5 rounded bg-white/[0.05] text-slate-300 border border-white/10">
+                    IPv6
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Device Split */}
           <div className="device-split-container text-left">

@@ -183,6 +183,40 @@ export default function VerifyDomainClient({ initialDomain, verifiedDomains }: P
           </div>
         </header>
 
+        {/* Why Verify: 3 Free Owner Perks */}
+        <section className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6" aria-label="Owner verification benefits">
+          <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/[0.08] space-y-1">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+              Perk 01 · Live Proof
+            </div>
+            <div className="text-xs sm:text-sm font-bold text-white">Verified Embed Badge</div>
+            <p className="text-xs text-[#94a3b8] m-0 leading-relaxed">
+              Unlock an emerald PULSE VERIFIED SVG badge for your README, footer, or press kit.
+            </p>
+          </div>
+          <Link
+            href="/watchlist"
+            className="p-4 rounded-2xl bg-white/[0.02] border border-white/[0.08] hover:border-[#82c8e5]/40 transition-all space-y-1"
+          >
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[#82c8e5]">
+              Perk 02 · Automated Alerts
+            </div>
+            <div className="text-xs sm:text-sm font-bold text-white">Free Drift &amp; AI Alerts →</div>
+            <p className="text-xs text-[#94a3b8] m-0 leading-relaxed">
+              Monitor rank shifts, CrUX latency regressions, and AI crawler changes via Slack or Discord.
+            </p>
+          </Link>
+          <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/[0.08] space-y-1">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+              Perk 03 · Trust Seal
+            </div>
+            <div className="text-xs sm:text-sm font-bold text-white">Verified Dossier Seal</div>
+            <p className="text-xs text-[#94a3b8] m-0 leading-relaxed">
+              Display cryptographic ownership confirmation on public /domain and flagship /sites pages.
+            </p>
+          </div>
+        </section>
+
         {/* 3-Step Verification Flow */}
         <section className="p-5 sm:p-6 rounded-2xl bg-white/[0.02] border border-white/[0.08] mb-6 space-y-6">
           <form onSubmit={handleStartVerification} className="space-y-4">
@@ -276,8 +310,16 @@ export default function VerifyDomainClient({ initialDomain, verifiedDomains }: P
 
           {verified && markdownSnippet && htmlSnippet && (
             <div className="p-4 rounded-2xl bg-emerald-500/[0.06] border border-emerald-500/25 space-y-3">
-              <div className="text-xs font-bold text-emerald-300">
-                Embed Your Verified Pulse Badge
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="text-xs font-bold text-emerald-300">
+                  Embed Your Verified Pulse Badge
+                </div>
+                <Link
+                  href="/watchlist"
+                  className="text-xs font-bold text-[#82c8e5] hover:text-white transition-colors"
+                >
+                  Configure Free Watchlist Alerts →
+                </Link>
               </div>
               <div className="space-y-2">
                 <div className="flex items-center gap-2">

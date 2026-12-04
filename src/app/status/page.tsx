@@ -7,6 +7,7 @@ import {
 } from '../../lib/statusResolver';
 import { getBatchSiteEnrichment } from '../../lib/getSiteEnrichment';
 import { fetchOutagesData } from '../../lib/radarOutages';
+import { getPipelineHealthSummary } from '../../lib/pipelineHealth';
 import StatusPageClient from './StatusPageClient';
 
 export const revalidate = 60;
@@ -36,10 +37,11 @@ export const metadata: Metadata = {
 };
 
 export default async function StatusPage() {
-  const [radarStats, outagePayload, enrichmentMap] = await Promise.all([
+  const [radarStats, outagePayload, enrichmentMap, pipelineHealth] = await Promise.all([
     getRadarStats('global'),
     fetchOutagesData(),
     getBatchSiteEnrichment(),
+    getPipelineHealthSummary(),
   ]);
 
   const platformStatuses: MonitoredPlatformStatus[] = await Promise.all(
@@ -107,6 +109,7 @@ export default async function StatusPage() {
         initialOutages={outagePayload.outages}
         outageSource={outagePayload.source}
         radarStats={radarStats}
+        pipelineHealth={pipelineHealth}
       />
     </>
   );

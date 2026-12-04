@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { executeWithTimeout, isTursoConfigured, rowToObject } from '../../../lib/turso';
 import { checkRateLimit } from '../../../lib/rateLimit';
+import { getPipelineHealthSummary } from '../../../lib/pipelineHealth';
 
 /**
  * /api/health - Sync-job health endpoint.
@@ -77,6 +78,7 @@ export async function GET(req: Request) {
 
     const ageSeconds = Math.floor((Date.now() - completedAt.getTime()) / 1000);
     const degraded = ageSeconds > CRON_INTERVAL_SECONDS * DEGRADED_MULTIPLIER;
+    const pipelineHealth = await getPipelineHealthSummary().catch(() => null);
 
     return NextResponse.json({
       ok: true,
@@ -89,6 +91,7 @@ export async function GET(req: Request) {
       message: degraded
         ? `Data frozen - last sync was ${Math.round(ageSeconds / 3600)}h ago`
         : 'Sync healthy',
+      pipelineHealth,
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Unknown error';

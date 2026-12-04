@@ -8,6 +8,7 @@ import Pagination from '../components/ui/Pagination';
 import { CATEGORIES } from '../data/sites';
 import type { MonitoredPlatformStatus } from '../../lib/statusResolver';
 import type { FormattedOutageItem } from '../../lib/radarOutages';
+import type { PipelineHealthState, PipelineHealthSummary } from '../../lib/pipelineHealthUtils';
 import type { RadarStatsData } from '../../types/radar';
 
 interface StatusPageClientProps {
@@ -15,7 +16,34 @@ interface StatusPageClientProps {
   initialOutages: FormattedOutageItem[];
   outageSource: string;
   radarStats: RadarStatsData;
+  pipelineHealth: PipelineHealthSummary;
 }
+
+const PIPELINE_STATE_STYLE: Record<
+  PipelineHealthState,
+  { label: string; badgeCls: string; dotCls: string }
+> = {
+  healthy: {
+    label: 'Healthy',
+    badgeCls: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30',
+    dotCls: 'bg-emerald-400',
+  },
+  pending: {
+    label: 'Pending',
+    badgeCls: 'bg-amber-500/10 text-amber-300 border-amber-500/30',
+    dotCls: 'bg-amber-400',
+  },
+  stale: {
+    label: 'Stale',
+    badgeCls: 'bg-rose-500/10 text-rose-300 border-rose-500/30',
+    dotCls: 'bg-rose-400',
+  },
+  degraded: {
+    label: 'Degraded',
+    badgeCls: 'bg-rose-500/10 text-rose-300 border-rose-500/30',
+    dotCls: 'bg-rose-400',
+  },
+};
 
 const ITEMS_PER_PAGE = 24;
 
@@ -43,6 +71,7 @@ export default function StatusPageClient({
   initialOutages,
   outageSource,
   radarStats,
+  pipelineHealth,
 }: StatusPageClientProps) {
   const [outages, setOutages] = useState<FormattedOutageItem[]>(initialOutages);
   const [source, setSource] = useState<string>(outageSource);
@@ -316,6 +345,69 @@ export default function StatusPageClient({
             </div>
           </div>
         </header>
+
+        {/* Observatory Pipeline Freshness Grid */}
+        <section className="mb-8" aria-labelledby="pipeline-health-heading">
+          <div className="p-5 sm:p-6 rounded-3xl border border-white/10 bg-white/[0.02] shadow-xl space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h2
+                  id="pipeline-health-heading"
+                  className="text-base sm:text-lg font-extrabold text-white m-0"
+                >
+                  Observatory Pipeline Freshness
+                </h2>
+                <p className="text-xs text-[#94a3b8] mt-0.5 m-0">
+                  Live automated telemetry sync verification across all {pipelineHealth.totalCount} Turso tables
+                </p>
+              </div>
+              <div className="flex items-center gap-2 text-xs">
+                <span
+                  className={`px-2.5 py-1 rounded-full border font-bold ${
+                    pipelineHealth.overall === 'healthy'
+                      ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
+                      : 'bg-rose-500/10 text-rose-300 border-rose-500/30'
+                  }`}
+                >
+                  {pipelineHealth.healthyCount} Healthy
+                  {pipelineHealth.pendingCount > 0 ? ` · ${pipelineHealth.pendingCount} Pending` : ''}
+                  {pipelineHealth.staleCount > 0 ? ` · ${pipelineHealth.staleCount} Stale` : ''}
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {pipelineHealth.pipelines.map((p) => {
+                const st = PIPELINE_STATE_STYLE[p.state];
+                return (
+                  <div
+                    key={p.id}
+                    className="p-3.5 rounded-2xl bg-white/[0.02] border border-white/[0.06] flex flex-col justify-between gap-2"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-white truncate">{p.name}</div>
+                        <div className="text-[10px] text-[#6d8196] font-mono mt-0.5">{p.cadence}</div>
+                      </div>
+                      <span
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-bold flex-shrink-0 ${st.badgeCls}`}
+                      >
+                        <span className={`w-1.5 h-1.5 rounded-full ${st.dotCls}`} />
+                        {st.label}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] pt-2 border-t border-white/[0.05]">
+                      <span className="font-mono text-[#82c8e5] tabular-nums">
+                        {p.rowCount.toLocaleString('en-US')} rows
+                      </span>
+                      <span className="text-[#94a3b8] font-mono">{p.ageLabel}</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
 
         {/* Section 1: Monitored Catalog Platforms Directory */}
         <section className="mb-10" aria-labelledby="monitored-platforms-heading">
