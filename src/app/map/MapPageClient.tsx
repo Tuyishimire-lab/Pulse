@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback, useMemo, useSyncExternalStore } from 'react';
-import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { ComposableMap, Geographies, Geography, Sphere, Graticule } from 'react-simple-maps';
 import NavHeader from '../components/NavHeader';
+import FaviconImage from '../components/ui/FaviconImage';
 
 const GEO_URL = '/data/countries-110m.json';
 const DEFAULT_ROTATION: [number, number, number] = [-20, -25, 0];
@@ -105,6 +106,14 @@ function shortestAngle(from: number, to: number): number {
 
 export type MapLayer = 'penetration' | 'ecosystem' | 'population';
 
+export interface CountryTopSite {
+  id: string;
+  name: string;
+  color: string;
+  url: string;
+  logo: string;
+}
+
 export interface CountryInfo {
   slug: string;
   name: string;
@@ -118,6 +127,9 @@ export interface CountryInfo {
   localPlatformName?: string | null;
   localPlatformSource?: 'radar' | 'curated' | null;
   radarUpdatedAt?: string | null;
+  topSites?: CountryTopSite[];
+  topSitesSource?: 'radar' | 'curated';
+  activeOutageCount?: number;
 }
 
 interface Props {
@@ -245,12 +257,14 @@ function Stars() {
 const emptySubscribe = () => () => {};
 
 export default function MapPageClient({ countryMap }: Props) {
-  const router = useRouter();
-
   const [activeLayer, setActiveLayer] = useState<MapLayer>('penetration');
+  const [projectionMode, setProjectionMode] = useState<'globe' | 'flat'>('globe');
   const [activeRegion, setActiveRegion] = useState<string>('all');
   const [rotation, setRotation] = useState<[number, number, number]>(DEFAULT_ROTATION);
   const [scale, setScale] = useState(DEFAULT_SCALE);
+  const [spinPaused, setSpinPaused] = useState(false);
+  const [selectedCode, setSelectedCode] = useState<string | null>(null);
+  const [highlightedPlatformId, setHighlightedPlatformId] = useState<string | null>(null);
   const [isHovered, setIsHovered] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [isFlying, setIsFlying] = useState(false);
@@ -281,7 +295,7 @@ export default function MapPageClient({ countryMap }: Props) {
     document.addEventListener('visibilitychange', onVisibilityChange);
 
     const tick = (now: number) => {
-      if (isVisible && !isHovered && !isDragging && !isFlying) {
+      if (projectionMode === 'globe' && isVisible && !isHovered && !isDragging && !isFlying && !spinPaused) {
         const delta = now - lastTime;
         if (delta >= 33.3) {
           setRotation((r) => [r[0] - (0.12 * (delta / 16.67)), r[1], r[2]]);
@@ -298,7 +312,7 @@ export default function MapPageClient({ countryMap }: Props) {
       if (autoRafRef.current) cancelAnimationFrame(autoRafRef.current);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [isHovered, isDragging, isFlying]);
+  }, [projectionMode, isHovered, isDragging, isFlying, spinPaused]);
 
   // Ctrl+scroll = zoom
   useEffect(() => {
@@ -361,6 +375,17 @@ export default function MapPageClient({ countryMap }: Props) {
     if (coords) flyToCoords(coords, 360);
   }, [flyToCoords]);
 
+  const selectCountry = useCallback((alpha2: string) => {
+    const code = alpha2.toUpperCase();
+    if (!countryMap[code]) return;
+    setSelectedCode(code);
+    setSearchOpen(false);
+    setSearchQuery('');
+    if (projectionMode === 'globe') {
+      flyTo(code);
+    }
+  }, [countryMap, flyTo, projectionMode]);
+
   const flyToRegion = useCallback((regionId: string) => {
     const region = REGIONS.find((r) => r.id === regionId);
     if (!region) return;
@@ -368,12 +393,13 @@ export default function MapPageClient({ countryMap }: Props) {
     flyToCoords(region.coords, region.scale);
   }, [flyToCoords]);
 
-  // Mouse drag handlers
+  // Mouse drag handlers (active in 3D globe mode)
   const onMouseDown = useCallback((e: React.MouseEvent) => {
-    setIsDragging(true);
     movedRef.current = false;
+    if (projectionMode !== 'globe') return;
+    setIsDragging(true);
     dragRef.current = { x: e.clientX, y: e.clientY, rot: [...rotation] as [number, number, number] };
-  }, [rotation]);
+  }, [projectionMode, rotation]);
 
   const onMouseMove = useCallback((e: React.MouseEvent) => {
     if (tooltip) {
@@ -438,15 +464,30 @@ export default function MapPageClient({ countryMap }: Props) {
     pinchRef.current = null;
   }, []);
 
-  // Search
+  // Smart substring search (name, ISO code, and local platform; prefix matches prioritized)
   const searchResults = useMemo(() => {
-    if (!searchQuery.trim()) return [];
-    const q = searchQuery.toLowerCase();
-    return Object.entries(countryMap)
-      .filter(([, c]) => c.name.toLowerCase().startsWith(q))
-      .slice(0, 6)
-      .map(([code, c]) => ({ code, ...c }));
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return [];
+    const matches = Object.entries(countryMap)
+      .filter(([code, c]) =>
+        c.name.toLowerCase().includes(q) ||
+        code.toLowerCase().includes(q) ||
+        (c.localPlatformName ?? '').toLowerCase().includes(q)
+      )
+      .map(([code, c]) => ({
+        code,
+        ...c,
+        _rankScore: c.name.toLowerCase().startsWith(q)
+          ? 0
+          : code.toLowerCase() === q
+            ? 1
+            : 2,
+      }))
+      .sort((a, b) => a._rankScore - b._rankScore || a.name.localeCompare(b.name));
+    return matches.slice(0, 8);
   }, [searchQuery, countryMap]);
+
+  const selectedCountry = selectedCode ? countryMap[selectedCode] : undefined;
 
   const countriesWithData = Object.keys(countryMap).length;
   const platformLegend = useMemo(() => buildPlatformLegend(countryMap), [countryMap]);
@@ -507,10 +548,10 @@ export default function MapPageClient({ countryMap }: Props) {
           </div>
 
           {/* Search bar */}
-          <div ref={searchRef} className="relative w-full sm:w-64 flex-shrink-0">
+          <div ref={searchRef} className="relative w-full sm:w-72 flex-shrink-0">
             <input
               type="text"
-              placeholder="Fly to a country..."
+              placeholder="Search country, ISO, or platform..."
               value={searchQuery}
               onChange={(e) => { setSearchQuery(e.target.value); setSearchOpen(true); }}
               onFocus={() => setSearchOpen(true)}
@@ -521,15 +562,17 @@ export default function MapPageClient({ countryMap }: Props) {
                 {searchResults.map((r) => (
                   <button
                     key={r.code}
-                    onClick={() => flyTo(r.code)}
-                    className="w-full flex items-center gap-3 px-4 py-2 text-left hover:bg-white/[0.06] transition-colors text-xs"
+                    type="button"
+                    onClick={() => selectCountry(r.code)}
+                    className="w-full flex items-center gap-2.5 px-3.5 py-2 text-left hover:bg-white/[0.06] transition-colors text-xs cursor-pointer"
                   >
                     <span
                       className="w-2 h-2 rounded-full flex-shrink-0"
                       style={{ backgroundColor: getCountryColor(r, activeLayer, platformLegend.colorById).fill }}
                     />
-                    <span className="text-white font-medium">{r.name}</span>
-                    <span className="ml-auto text-[11px] text-[#6d8196]">{r.internetPenetration}</span>
+                    <span className="text-white font-medium truncate">{r.name}</span>
+                    <span className="text-[10px] font-mono text-[#6d8196]">{r.code}</span>
+                    <span className="ml-auto text-[11px] text-[#82c8e5] flex-shrink-0">{r.internetPenetration}</span>
                   </button>
                 ))}
               </div>
@@ -537,51 +580,86 @@ export default function MapPageClient({ countryMap }: Props) {
           </div>
         </div>
 
-        {/* View Mode Switcher + Regional Orbit Control Bar */}
-        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 mb-6 p-2 rounded-2xl border border-white/[0.08] bg-white/[0.015]">
-          {/* Layer View Mode Switcher */}
-          <div className="flex items-center p-1 rounded-xl bg-white/[0.04] border border-white/[0.08]">
-            <span className="text-[10px] text-[#6d8196] px-2.5 font-bold uppercase tracking-wider hidden sm:inline">
-              Layer:
-            </span>
-            {[
-              { id: 'penetration', label: 'Penetration %' },
-              { id: 'ecosystem', label: 'Local Platform' },
-              { id: 'population', label: 'Connected Population' },
-            ].map((layer) => (
+        {/* View Mode Switcher + Projection Toggle + Regional Orbit Control Bar */}
+        <div className="flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3 mb-5 p-2 rounded-2xl border border-white/[0.08] bg-white/[0.015]">
+          <div className="flex items-center flex-wrap gap-2">
+            {/* Layer View Mode Switcher */}
+            <div className="flex items-center p-1 rounded-xl bg-white/[0.04] border border-white/[0.08]">
+              <span className="text-[10px] text-[#6d8196] px-2.5 font-bold uppercase tracking-wider hidden sm:inline">
+                Layer:
+              </span>
+              {[
+                { id: 'penetration', label: 'Penetration %' },
+                { id: 'ecosystem', label: 'Local Platform' },
+                { id: 'population', label: 'Connected Population' },
+              ].map((layer) => (
+                <button
+                  key={layer.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveLayer(layer.id as MapLayer);
+                    setHighlightedPlatformId(null);
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                    activeLayer === layer.id
+                      ? 'bg-[#00D4AA] text-black font-bold shadow-md'
+                      : 'text-[#8899aa] hover:text-white'
+                  }`}
+                >
+                  {layer.label}
+                </button>
+              ))}
+            </div>
+
+            {/* 3D Globe vs 2D Flat Map Switcher */}
+            <div className="flex items-center p-1 rounded-xl bg-white/[0.04] border border-white/[0.08]">
               <button
-                key={layer.id}
-                onClick={() => setActiveLayer(layer.id as MapLayer)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                  activeLayer === layer.id
-                    ? 'bg-[#00D4AA] text-black font-bold shadow-md'
+                type="button"
+                onClick={() => setProjectionMode('globe')}
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  projectionMode === 'globe'
+                    ? 'bg-white/15 text-white shadow-sm'
                     : 'text-[#8899aa] hover:text-white'
                 }`}
               >
-                {layer.label}
+                3D Globe
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={() => setProjectionMode('flat')}
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  projectionMode === 'flat'
+                    ? 'bg-white/15 text-white shadow-sm'
+                    : 'text-[#8899aa] hover:text-white'
+                }`}
+              >
+                2D Map
+              </button>
+            </div>
           </div>
 
           {/* Regional Orbit Quick-Fly Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 scrollbar-none">
-            <span className="text-[10px] text-[#6d8196] px-2 font-bold uppercase tracking-wider hidden xl:inline">
-              Orbit:
-            </span>
-            {REGIONS.map((r) => (
-              <button
-                key={r.id}
-                onClick={() => flyToRegion(r.id)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap transition-all ${
-                  activeRegion === r.id
-                    ? 'bg-white/15 text-white border border-white/20'
-                    : 'text-[#8899aa] hover:text-white bg-white/[0.02] border border-white/5 hover:bg-white/[0.05]'
-                }`}
-              >
-                {r.label}
-              </button>
-            ))}
-          </div>
+          {projectionMode === 'globe' && (
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 xl:pb-0 scrollbar-none">
+              <span className="text-[10px] text-[#6d8196] px-2 font-bold uppercase tracking-wider hidden xl:inline">
+                Orbit:
+              </span>
+              {REGIONS.map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => flyToRegion(r.id)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap transition-all cursor-pointer ${
+                    activeRegion === r.id
+                      ? 'bg-white/15 text-white border border-white/20'
+                      : 'text-[#8899aa] hover:text-white bg-white/[0.02] border border-white/5 hover:bg-white/[0.05]'
+                  }`}
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Dynamic Legend Bar */}
@@ -611,14 +689,29 @@ export default function MapPageClient({ countryMap }: Props) {
 
           {activeLayer === 'ecosystem' && (
             <>
-              {platformLegend.items.map(({ id, name, color, count }) => (
-                <div key={id} className="flex items-center gap-1.5">
-                  <span className="w-3 h-3 rounded-sm border border-white/10" style={{ backgroundColor: color }} />
-                  <span className="text-xs text-[#8899aa]">
-                    {name} <span className="text-[#4d6a84]">({count})</span>
-                  </span>
-                </div>
-              ))}
+              {platformLegend.items.map(({ id, name, color, count }) => {
+                const isSelected = highlightedPlatformId === id;
+                const isDimmed = highlightedPlatformId !== null && !isSelected;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setHighlightedPlatformId(isSelected ? null : id)}
+                    className={`flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-xs transition-all cursor-pointer ${
+                      isSelected
+                        ? 'bg-white/15 border-white/40 text-white'
+                        : isDimmed
+                          ? 'border-transparent opacity-40 text-[#8899aa] hover:opacity-80'
+                          : 'border-transparent text-[#8899aa] hover:bg-white/[0.05] hover:text-white'
+                    }`}
+                  >
+                    <span className="w-3 h-3 rounded-sm border border-white/10" style={{ backgroundColor: color }} />
+                    <span>
+                      {name} <span className="text-[#6d8196]">({count})</span>
+                    </span>
+                  </button>
+                );
+              })}
               {platformLegend.otherCount > 0 && (
                 <div className="flex items-center gap-1.5">
                   <span className="w-3 h-3 rounded-sm border border-white/10" style={{ backgroundColor: OTHER_PLATFORM_COLOR }} />
@@ -631,12 +724,20 @@ export default function MapPageClient({ countryMap }: Props) {
                   <span className="text-xs text-[#8899aa]">No data <span className="text-[#4d6a84]">({platformLegend.noneCount})</span></span>
                 </div>
               )}
+              {highlightedPlatformId && (
+                <button
+                  type="button"
+                  onClick={() => setHighlightedPlatformId(null)}
+                  className="ml-auto px-2 py-0.5 rounded text-[11px] font-semibold text-[#82c8e5] bg-[#82c8e5]/10 border border-[#82c8e5]/30 hover:bg-[#82c8e5]/20 cursor-pointer"
+                >
+                  Clear highlight
+                </button>
+              )}
               <p className="basis-full text-[11px] text-[#6d8196] leading-relaxed mt-1">
-                Highest-ranked site in each country after skipping platforms that rank in most countries
-                (Google, YouTube, Meta apps, Apple, Microsoft, Cloudflare, ChatGPT, and any site in over a third of
-                countries&apos; top 15).
+                Click any platform pill above to spotlight its countries. Shows each country&apos;s top site after skipping global giants
+                (Google, YouTube, Meta apps, Apple, Microsoft, Cloudflare, ChatGPT, and sites in over 1/3 of top-15 lists).
                 {' '}Source: Cloudflare Radar top domains for {radarCount} of {countriesWithData} countries
-                {radarAsOf ? ` (as of ${radarAsOf})` : ''}; the rest use Pulse&apos;s curated country lists.
+                {radarAsOf ? ` (as of ${radarAsOf})` : ''}; remaining countries use curated lists.
               </p>
             </>
           )}
@@ -660,12 +761,12 @@ export default function MapPageClient({ countryMap }: Props) {
           )}
         </div>
 
-        {/* Globe and Sidebar */}
+        {/* Globe / Flat Map and Inspector Sidebar */}
         <div className="flex flex-col lg:flex-row gap-6 items-start">
           <div
             ref={containerRef}
-            className="relative w-full lg:flex-1 flex items-center justify-center select-none"
-            style={{ height: 440 }}
+            className="relative w-full lg:flex-1 flex items-center justify-center select-none rounded-3xl border border-white/[0.06] bg-white/[0.01] p-4"
+            style={{ minHeight: 500 }}
             onMouseDown={onMouseDown}
             onMouseMove={onMouseMove}
             onMouseUp={onMouseUp}
@@ -675,30 +776,41 @@ export default function MapPageClient({ countryMap }: Props) {
             onTouchMove={onTouchMove}
             onTouchEnd={onTouchEnd}
           >
-            {/* 3-layer atmosphere glow */}
-            <div className="absolute pointer-events-none" style={{
-              width: 410, height: 410, top: '50%', left: '50%',
-              transform: 'translate(-50%, -50%)', borderRadius: '50%',
-              boxShadow: [
-                '0 0 80px 40px rgba(0,212,170,0.04)',
-                '0 0 40px 12px rgba(0,212,170,0.09)',
-                '0 0 12px 2px rgba(130,200,229,0.13)',
-              ].join(', '),
-            }} />
+            {/* 3-layer atmosphere glow in 3D mode */}
+            {projectionMode === 'globe' && (
+              <div className="absolute pointer-events-none" style={{
+                width: 470, height: 470, top: '50%', left: '50%',
+                transform: 'translate(-50%, -50%)', borderRadius: '50%',
+                boxShadow: [
+                  '0 0 80px 40px rgba(0,212,170,0.04)',
+                  '0 0 40px 12px rgba(0,212,170,0.09)',
+                  '0 0 12px 2px rgba(130,200,229,0.13)',
+                ].join(', '),
+              }} />
+            )}
 
-            {/* Globe */}
+            {/* Map Canvas */}
             {!mounted ? (
               <div
                 className="rounded-full bg-[#040d1a] border border-[#0d2035] animate-pulse"
-                style={{ width: 400, height: 400 }}
+                style={{ width: 460, height: 460 }}
               />
             ) : (
               <ComposableMap
-                projection="geoOrthographic"
-                projectionConfig={{ rotate: rotation, scale }}
-                width={800}
-                height={800}
-                style={{ width: 400, height: 400, cursor: isDragging ? 'grabbing' : 'grab' }}
+                projection={projectionMode === 'globe' ? 'geoOrthographic' : 'geoNaturalEarth1'}
+                projectionConfig={
+                  projectionMode === 'globe'
+                    ? { rotate: rotation, scale }
+                    : { scale: 175 }
+                }
+                width={projectionMode === 'globe' ? 800 : 960}
+                height={projectionMode === 'globe' ? 800 : 480}
+                className={
+                  projectionMode === 'globe'
+                    ? 'w-full max-w-[490px] h-auto aspect-square'
+                    : 'w-full h-auto max-h-[490px]'
+                }
+                style={{ cursor: projectionMode === 'globe' ? (isDragging ? 'grabbing' : 'grab') : 'default' }}
               >
                 <Sphere id="ocean-bg" fill="#040d1a" stroke="#0d2035" strokeWidth={1} />
                 <Graticule stroke="#0a2030" strokeWidth={0.4} />
@@ -708,17 +820,32 @@ export default function MapPageClient({ countryMap }: Props) {
                       const alpha2 = geoIdToAlpha2(geo.id);
                       const countryData = alpha2 ? countryMap[alpha2] : undefined;
                       const { fill, hover } = getCountryColor(countryData, activeLayer, platformLegend.colorById);
+                      const isCountrySelected = Boolean(alpha2 && alpha2 === selectedCode);
+                      const dimmedByLegend =
+                        activeLayer === 'ecosystem' &&
+                        highlightedPlatformId !== null &&
+                        countryData?.localPlatformId !== highlightedPlatformId;
 
                       return (
                         <Geography
                           key={geo.rsmKey}
                           geography={geo}
                           fill={fill}
-                          stroke="#0d1f30"
-                          strokeWidth={0.4}
+                          stroke={isCountrySelected ? '#ffffff' : '#0d1f30'}
+                          strokeWidth={isCountrySelected ? 1.2 : 0.4}
                           style={{
-                            default: { fill, outline: 'none', cursor: countryData ? 'pointer' : 'grab' },
-                            hover: { fill: hover, outline: 'none', cursor: countryData ? 'pointer' : 'grab' },
+                            default: {
+                              fill,
+                              fillOpacity: dimmedByLegend ? 0.18 : 1,
+                              outline: 'none',
+                              cursor: countryData ? 'pointer' : projectionMode === 'globe' ? 'grab' : 'default',
+                            },
+                            hover: {
+                              fill: hover,
+                              fillOpacity: dimmedByLegend ? 0.45 : 1,
+                              outline: 'none',
+                              cursor: countryData ? 'pointer' : projectionMode === 'globe' ? 'grab' : 'default',
+                            },
                             pressed: { fill: hover, outline: 'none' },
                           }}
                           onMouseEnter={(e) => {
@@ -732,8 +859,8 @@ export default function MapPageClient({ countryMap }: Props) {
                           }}
                           onMouseLeave={() => setTooltip(null)}
                           onClick={() => {
-                            if (movedRef.current || !countryData) return;
-                            router.push(`/top-sites/${countryData.slug}`);
+                            if (movedRef.current || !countryData || !alpha2) return;
+                            selectCountry(alpha2);
                           }}
                         />
                       );
@@ -745,17 +872,53 @@ export default function MapPageClient({ countryMap }: Props) {
 
             {/* Hint bar */}
             <div className="absolute bottom-3 left-1/2 -translate-x-1/2 text-xs text-[#6d8196] bg-black/60 backdrop-blur-md px-3 py-1 rounded-full border border-white/5 whitespace-nowrap">
-              {isFlying ? 'Flying to coordinate...' : 'Ctrl+scroll to zoom · Drag to rotate · Click country to inspect'}
+              {isFlying
+                ? 'Flying to coordinate...'
+                : projectionMode === 'globe'
+                  ? 'Drag to rotate · Ctrl+scroll to zoom · Click country to inspect'
+                  : '2D World View · Click any country to inspect Top 5 sites'}
             </div>
 
-            {/* Reset button */}
-            <button
-              onClick={() => flyToRegion('all')}
-              className="absolute top-3 right-3 text-xs text-[#8899aa] hover:text-[#00D4AA] bg-black/60 backdrop-blur-md px-3 py-1 rounded-lg border border-white/10 hover:border-[#00D4AA]/40 transition-all"
-              title="Reset view"
-            >
-              Reset View
-            </button>
+            {/* Canvas controls */}
+            <div className="absolute top-3 right-3 flex items-center gap-1.5">
+              {projectionMode === 'globe' && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setScale((s) => Math.min(600, s + 45))}
+                    className="w-7 h-7 flex items-center justify-center text-xs font-bold text-[#8899aa] hover:text-[#00D4AA] bg-black/60 backdrop-blur-md rounded-lg border border-white/10 hover:border-[#00D4AA]/40 transition-all cursor-pointer"
+                    title="Zoom in"
+                    aria-label="Zoom in"
+                  >
+                    +
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setScale((s) => Math.max(150, s - 45))}
+                    className="w-7 h-7 flex items-center justify-center text-xs font-bold text-[#8899aa] hover:text-[#00D4AA] bg-black/60 backdrop-blur-md rounded-lg border border-white/10 hover:border-[#00D4AA]/40 transition-all cursor-pointer"
+                    title="Zoom out"
+                    aria-label="Zoom out"
+                  >
+                    -
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSpinPaused((p) => !p)}
+                    className="text-xs text-[#8899aa] hover:text-[#00D4AA] bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-lg border border-white/10 hover:border-[#00D4AA]/40 transition-all cursor-pointer"
+                  >
+                    {spinPaused ? 'Spin' : 'Pause'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => flyToRegion('all')}
+                    className="text-xs text-[#8899aa] hover:text-[#00D4AA] bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-lg border border-white/10 hover:border-[#00D4AA]/40 transition-all cursor-pointer"
+                    title="Reset view"
+                  >
+                    Reset
+                  </button>
+                </>
+              )}
+            </div>
 
             {/* Tooltip */}
             {tooltip && (
@@ -784,38 +947,156 @@ export default function MapPageClient({ countryMap }: Props) {
                     <div>Users: {tooltip.country.internetUsers}</div>
                     <div>Penetration: {tooltip.country.internetPenetration}</div>
                   </div>
-                  <div className="pt-0.5 text-[10px] text-[#00D4AA] font-medium">Click to explore full report →</div>
+                  <div className="pt-0.5 text-[10px] text-[#00D4AA] font-medium">Click to inspect Top 5 sites →</div>
                 </div>
               </div>
             )}
           </div>
 
-          {/* Quick Access sidebar */}
-          <div className="w-full lg:w-72 flex-shrink-0 space-y-3">
-            <h2 className="text-xs font-bold text-[#6d8196] uppercase tracking-widest mb-3">
-              Country Directory ({countriesWithData})
-            </h2>
-            <div className="space-y-1.5 max-h-[460px] overflow-y-auto pr-1 globe-sidebar">
-              {Object.entries(countryMap)
-                .sort(([, a], [, b]) => a.name.localeCompare(b.name))
-                .map(([code, country]) => {
-                  const { fill } = getCountryColor(country, activeLayer, platformLegend.colorById);
-                  return (
-                    <button
-                      key={code}
-                      onClick={() => flyTo(code)}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg border border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.06] hover:border-white/20 transition-all group text-left"
+          {/* Right Panel: Selected Country Inspector + Quick Access Directory */}
+          <div className="w-full lg:w-80 flex-shrink-0 space-y-4">
+            {selectedCountry && selectedCode && (
+              <div className="p-4 rounded-2xl border border-[#00D4AA]/30 bg-gradient-to-br from-[#00D4AA]/[0.07] via-[#070b16] to-[#04040c] shadow-2xl space-y-3.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-white/10 text-[#82c8e5]">
+                        {selectedCode}
+                      </span>
+                      {(selectedCountry.activeOutageCount ?? 0) > 0 && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30">
+                          {selectedCountry.activeOutageCount} Active Outage
+                        </span>
+                      )}
+                    </div>
+                    <h2 className="text-base font-extrabold text-white m-0 mt-1 truncate">
+                      {selectedCountry.name}
+                    </h2>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCode(null)}
+                    className="w-6 h-6 rounded-lg bg-white/[0.05] hover:bg-white/10 text-[#8899aa] hover:text-white text-xs flex items-center justify-center cursor-pointer flex-shrink-0"
+                    aria-label="Close country inspector"
+                  >
+                    ×
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="p-2.5 rounded-xl bg-white/[0.03] border border-white/[0.06]">
+                    <div className="text-[10px] uppercase tracking-wider text-[#6d8196] font-bold">
+                      Penetration
+                    </div>
+                    <div className="text-sm font-extrabold text-[#00D4AA] mt-0.5">
+                      {selectedCountry.internetPenetration}
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-white/[0.03] border border-white/[0.06]">
+                    <div className="text-[10px] uppercase tracking-wider text-[#6d8196] font-bold">
+                      Online Users
+                    </div>
+                    <div className="text-sm font-extrabold text-white mt-0.5 truncate">
+                      {selectedCountry.internetUsers}
+                    </div>
+                  </div>
+                </div>
+
+                {selectedCountry.localPlatformName && (
+                  <div className="flex items-center justify-between text-xs px-2.5 py-2 rounded-xl bg-white/[0.02] border border-white/[0.06]">
+                    <span className="text-[#8899aa]">Distinctive Local</span>
+                    <span className="font-bold text-white">
+                      {selectedCountry.localPlatformName}
+                      <span className="text-[10px] font-normal text-[#6d8196] ml-1">
+                        ({selectedCountry.localPlatformSource === 'radar' ? 'Radar' : 'Curated'})
+                      </span>
+                    </span>
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-[10px] uppercase tracking-wider font-bold text-[#6d8196]">
+                    <span>Top 5 Platforms</span>
+                    <span className="font-mono text-[#82c8e5]/80">
+                      {selectedCountry.topSitesSource === 'radar' ? 'CF Radar' : 'Curated'}
+                    </span>
+                  </div>
+                  {(selectedCountry.topSites && selectedCountry.topSites.length > 0
+                    ? selectedCountry.topSites
+                    : [{
+                        id: selectedCountry.topSiteId,
+                        name: selectedCountry.topSiteName,
+                        color: selectedCountry.topSiteColor,
+                        url: `https://${selectedCountry.topSiteId}.com`,
+                        logo: selectedCountry.topSiteName.slice(0, 2).toUpperCase(),
+                      }]
+                  ).map((site, idx) => (
+                    <Link
+                      key={site.id}
+                      href={`/sites/${site.id}`}
+                      className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white/[0.02] hover:bg-white/[0.06] border border-white/[0.05] transition-colors"
                     >
-                      <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: fill }} />
-                      <span className="text-xs text-[#8899aa] group-hover:text-white transition-colors truncate flex-1">
-                        {country.name}
-                      </span>
-                      <span className="text-[10px] text-[#6d8196] font-mono flex-shrink-0">
-                        {activeLayer === 'penetration' ? country.internetPenetration : (activeLayer === 'ecosystem' ? (country.localPlatformName ?? '-') : country.internetUsers)}
-                      </span>
-                    </button>
-                  );
-                })}
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-[10px] font-mono text-[#6d8196] w-4">
+                          #{idx + 1}
+                        </span>
+                        <div className="w-6 h-6 rounded-md bg-white/[0.04] border border-white/10 flex items-center justify-center flex-shrink-0">
+                          <FaviconImage
+                            url={site.url}
+                            logo={site.logo}
+                            color={site.color}
+                            size={16}
+                            className="w-4 h-4 rounded object-contain"
+                          />
+                        </div>
+                        <span className="text-xs font-semibold text-white truncate">{site.name}</span>
+                      </div>
+                      <span className="text-[10px] text-[#82c8e5]">↗</span>
+                    </Link>
+                  ))}
+                </div>
+
+                <Link
+                  href={`/top-sites/${selectedCountry.slug}`}
+                  className="block w-full text-center py-2 rounded-xl bg-[#00D4AA] hover:bg-[#00efc0] text-black text-xs font-extrabold transition-all"
+                >
+                  Open Full Country Report →
+                </Link>
+              </div>
+            )}
+
+            <div>
+              <h2 className="text-xs font-bold text-[#6d8196] uppercase tracking-widest mb-3">
+                Country Directory ({countriesWithData})
+              </h2>
+              <div className={`space-y-1.5 ${selectedCountry ? 'max-h-[260px]' : 'max-h-[460px]'} overflow-y-auto pr-1 globe-sidebar`}>
+                {Object.entries(countryMap)
+                  .sort(([, a], [, b]) => a.name.localeCompare(b.name))
+                  .map(([code, country]) => {
+                    const { fill } = getCountryColor(country, activeLayer, platformLegend.colorById);
+                    const isRowSelected = selectedCode === code;
+                    return (
+                      <button
+                        key={code}
+                        type="button"
+                        onClick={() => selectCountry(code)}
+                        className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg border transition-all group text-left cursor-pointer ${
+                          isRowSelected
+                            ? 'border-[#00D4AA]/50 bg-[#00D4AA]/10 text-white'
+                            : 'border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.06] hover:border-white/20'
+                        }`}
+                      >
+                        <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: fill }} />
+                        <span className={`text-xs transition-colors truncate flex-1 ${isRowSelected ? 'text-white font-semibold' : 'text-[#8899aa] group-hover:text-white'}`}>
+                          {country.name}
+                        </span>
+                        <span className="text-[10px] text-[#6d8196] font-mono flex-shrink-0">
+                          {activeLayer === 'penetration' ? country.internetPenetration : (activeLayer === 'ecosystem' ? (country.localPlatformName ?? '-') : country.internetUsers)}
+                        </span>
+                      </button>
+                    );
+                  })}
+              </div>
             </div>
           </div>
         </div>

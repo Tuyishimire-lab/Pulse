@@ -2,6 +2,7 @@ import { Metadata } from 'next';
 import { ALL_COUNTRIES } from '../top-sites/data/countries';
 import { getSites } from '../../lib/getSites';
 import { executeWithTimeout, isTursoConfigured, parseJsonField, rowsToObjects } from '../../lib/turso';
+import { fetchOutagesData } from '../../lib/radarOutages';
 import MapClientWrapper from './MapClientWrapper';
 import { CURRENT_YEAR } from '../../lib/currentYear';
 
@@ -90,14 +91,40 @@ async function getCountryRankings(): Promise<Map<string, RankingRow>> {
 }
 
 export default async function MapPage() {
-  // Live site data (names/colors) + Cloudflare Radar country rankings
-  const [liveSites, rankings] = await Promise.all([getSites(), getCountryRankings()]);
+  // Live site data, Cloudflare Radar country rankings, and active outages
+  const [liveSites, rankings, outagePayload] = await Promise.all([
+    getSites(),
+    getCountryRankings(),
+    fetchOutagesData().catch(() => ({ outages: [], source: 'fallback' })),
+  ]);
   const siteById = Object.fromEntries(liveSites.map((s) => [s.id, s]));
   const globalSites = ubiquitousSites(rankings);
+
+  // Build active outage count lookup keyed by ISO alpha-2 country code
+  const outageCountsByCode = new Map<string, number>();
+  const codeByNameLower = new Map(ALL_COUNTRIES.map((c) => [c.name.toLowerCase(), c.cfCode.toUpperCase()]));
+  for (const outage of outagePayload.outages ?? []) {
+    if (outage.status !== 'ongoing') continue;
+    const seenForOutage = new Set<string>();
+    for (const loc of outage.locations ?? []) {
+      const trimmed = loc.trim();
+      if (!trimmed) continue;
+      const upper = trimmed.toUpperCase();
+      const matchedCode =
+        upper.length === 2
+          ? upper
+          : codeByNameLower.get(trimmed.toLowerCase()) ?? '';
+      if (matchedCode && !seenForOutage.has(matchedCode)) {
+        seenForOutage.add(matchedCode);
+        outageCountsByCode.set(matchedCode, (outageCountsByCode.get(matchedCode) ?? 0) + 1);
+      }
+    }
+  }
 
   // Build country lookup map - keyed by cfCode (ISO alpha-2)
   const countryMap = new Map(
     ALL_COUNTRIES.map((c) => {
+      const code = c.cfCode.toUpperCase();
       const topSiteId = c.pinnedSiteIds?.[0] ?? 'google';
       const topSite = siteById[topSiteId];
 
@@ -114,15 +141,30 @@ export default async function MapPage() {
       }
 
       // Distinctive platform: Cloudflare Radar ranking first, curated pinned list as fallback
-      const ranking = rankings.get(c.cfCode.toUpperCase());
+      const ranking = rankings.get(code);
       const pickLocal = (ids: string[]) => ids.find((id) => siteById[id] && !globalSites.has(id));
-      const radarLocal = pickLocal((ranking?.site_ids ?? []).slice(0, RADAR_HEAD));
+      const radarIds = ranking?.site_ids ?? [];
+      const radarLocal = pickLocal(radarIds.slice(0, RADAR_HEAD));
       const curatedLocal = radarLocal ? undefined : pickLocal(c.pinnedSiteIds ?? []);
       const localId = radarLocal ?? curatedLocal ?? null;
       const localSite = localId ? siteById[localId] : undefined;
 
+      // Top 5 ranked platforms for Country Inspector (live Radar list or curated fallback)
+      const sourceIds = radarIds.length > 0 ? radarIds : (c.pinnedSiteIds ?? []);
+      const topSites = sourceIds
+        .map((id) => siteById[id])
+        .filter((s): s is NonNullable<typeof s> => Boolean(s))
+        .slice(0, 5)
+        .map((s) => ({
+          id: s.id,
+          name: s.name,
+          color: s.color,
+          url: s.url,
+          logo: s.logo,
+        }));
+
       return [
-        c.cfCode.toUpperCase(),
+        code,
         {
           slug: c.slug,
           name: c.name,
@@ -136,6 +178,9 @@ export default async function MapPage() {
           localPlatformName: localSite?.name ?? null,
           localPlatformSource: radarLocal ? ('radar' as const) : curatedLocal ? ('curated' as const) : null,
           radarUpdatedAt: radarLocal ? ranking?.updated_at ?? null : null,
+          topSites,
+          topSitesSource: radarIds.length > 0 ? ('radar' as const) : ('curated' as const),
+          activeOutageCount: outageCountsByCode.get(code) ?? 0,
         },
       ];
     }),

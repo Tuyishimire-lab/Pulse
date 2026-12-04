@@ -4,6 +4,7 @@ import React from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { CURRENT_YEAR } from '../../lib/currentYear';
+import type { CountryInfo } from './MapPageClient';
 
 // ─── SSR skeleton ────────────────────────────────────────────────────────────
 // Rendered on the server in place of the WebGL/SVG map while React hydrates.
@@ -218,20 +219,7 @@ const MapPageClient = dynamic(() => import('./MapPageClient'), {
 });
 
 interface Props {
-  countryMap: Record<string, {
-    slug: string;
-    name: string;
-    internetUsers: string;
-    internetUsersMillions?: number;
-    internetPenetration: string;
-    topSiteName: string;
-    topSiteId: string;
-    topSiteColor: string;
-    localPlatformId?: string | null;
-    localPlatformName?: string | null;
-    localPlatformSource?: 'radar' | 'curated' | null;
-    radarUpdatedAt?: string | null;
-  }>;
+  countryMap: Record<string, CountryInfo>;
 }
 
 const emptySubscribe = () => () => {};
