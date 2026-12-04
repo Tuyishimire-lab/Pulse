@@ -5,6 +5,8 @@ import { getSiteDetails } from '../../data/details';
 import { getSiteById, getSites } from '../../../lib/getSites';
 import { getSiteEnrichment } from '../../../lib/getSiteEnrichment';
 import { getSiteCountryRankings } from '../../../lib/getCountrySites';
+import { deriveTopGeographiesFromRankings } from '../../../lib/geoDerivation';
+import { COUNTRY_HUB } from '../../top-sites/data/countries';
 import { generateSiteFaq } from '../../../lib/siteFaq';
 import { resolveSiteHealth } from '../../../lib/statusResolver';
 import SitePageClient from './SitePageClient';
@@ -98,7 +100,27 @@ export default async function Page({ params }: PageProps) {
     .slice(0, 4)
     .sort((a, b) => a.rank - b.rank);
 
-  const details = getSiteDetails(site);
+  const baseDetails = getSiteDetails(site);
+  const countryUsersByCode = new Map(
+    COUNTRY_HUB.map((c) => [c.cfCode.toUpperCase(), c.internetUsers])
+  );
+  const derivedGeos = deriveTopGeographiesFromRankings(
+    countryRankings.map((r) => ({
+      cfCode: r.cfCode,
+      name: r.name,
+      rank: r.rank,
+      internetUsers: countryUsersByCode.get(r.cfCode.toUpperCase()),
+    })),
+    5
+  );
+  const details =
+    derivedGeos.length > 0
+      ? {
+          ...baseDetails,
+          geographies: derivedGeos,
+          geoSource: 'cloudflare' as const,
+        }
+      : baseDetails;
   const faqItems = generateSiteFaq(
     site,
     details,

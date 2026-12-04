@@ -380,36 +380,30 @@ export default function HomeClient({
       .then((payload: { history?: { visits_percentage: number }[] }) => {
         if (Array.isArray(payload.history) && payload.history.length > 0) {
           const mappedHistory = payload.history.map((item) => Number(item.visits_percentage));
-          setSelectedDetails((prev) => (prev ? { ...prev, trafficHistory: mappedHistory } : null));
+          setSelectedDetails((prev) =>
+            prev ? { ...prev, trafficHistory: mappedHistory, historySource: 'live' } : null
+          );
         }
       })
       .catch(() => {});
 
-    // ── Cloudflare Radar: real geographies, device split, traffic curve ──
-    const primaryAsn = site.asn?.[0];
-    if (primaryAsn) {
-      fetch(`/api/radar-site?asn=${primaryAsn}`)
-        .then((r) => r.ok ? r.json() : Promise.reject(new Error("API Error")))
-        .then((data) => {
-          if (!data || data.source === 'unavailable') return;
-          setSelectedDetails((prev) => {
-            if (!prev) return null;
-            return {
-              ...prev,
-              ...(data.geographies?.length > 0 && { geographies: data.geographies }),
-              ...(data.deviceType && {
-                desktopShare: data.deviceType.desktop,
-                mobileShare: data.deviceType.mobile,
-              }),
-              ...(data.trafficHistory?.length === 24 && { trafficHistory: data.trafficHistory }),
-              radarSource: 'cloudflare',
-            };
-          });
-        })
-        .catch(() => {
-          // Silent fallback - seeded estimates remain
+    // ── Derive top geographies across 115-country Cloudflare Radar rankings ──
+    fetch(`/api/radar-site?siteId=${encodeURIComponent(site.id)}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('API Error'))))
+      .then((data) => {
+        if (!data || !Array.isArray(data.geographies) || data.geographies.length === 0) return;
+        setSelectedDetails((prev) => {
+          if (!prev) return null;
+          return {
+            ...prev,
+            geographies: data.geographies,
+            geoSource: data.geoSource === 'cloudflare' ? 'cloudflare' : 'model',
+          };
         });
-    }
+      })
+      .catch(() => {
+        // Silent fallback - seeded model geographies remain
+      });
   };
 
   const toggleCompareSelect = (siteId: string, e: React.ChangeEvent<HTMLInputElement>) => {

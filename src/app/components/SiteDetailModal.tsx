@@ -20,9 +20,12 @@ interface SiteDetailModalProps {
   onClose: () => void;
 }
 
-function LiveBadge() {
+function LiveBadge({ title }: { title?: string }) {
   return (
-    <span className="inline-flex items-center gap-1 text-[9px] font-extrabold text-emerald-400 bg-emerald-400/10 border border-emerald-400/20 px-1.5 py-0.5 rounded-full uppercase tracking-wider">
+    <span
+      title={title}
+      className="inline-flex items-center gap-1 text-[9px] font-extrabold text-emerald-400 bg-emerald-400/10 border border-emerald-400/20 px-1.5 py-0.5 rounded-full uppercase tracking-wider"
+    >
       <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
       CF Radar
     </span>
@@ -92,7 +95,7 @@ function ChartSection({ site, details, chartPoints, linePath, fillPath }: ChartS
           }`}
         >
           24h Traffic Wave
-          {details.radarSource === 'cloudflare' && (
+          {details.historySource === 'live' && (
             <span className="ml-1.5 text-[9px] text-emerald-400 font-extrabold">● LIVE</span>
           )}
         </button>
@@ -470,7 +473,9 @@ export default function SiteDetailModal({
 
             <div className="device-labels">
               <span className="flex items-center gap-2">
-                {details.radarSource === 'cloudflare' && <LiveBadge />}
+                <span className="text-[10px] font-semibold text-[#82c8e5]/70 bg-[#82c8e5]/10 px-1.5 py-0.5 rounded-full">
+                  PTI model
+                </span>
               </span>
               <span className="device-label-item">
                 <span className="device-dot desktop" style={{ backgroundColor: site.color }} />
@@ -496,7 +501,9 @@ export default function SiteDetailModal({
           <div className="geo-section text-left">
             <h4 className="geo-title flex items-center gap-2">
               Top Traffic Geographies
-              {details.radarSource === 'cloudflare' ? <LiveBadge /> : (
+              {details.geoSource === 'cloudflare' ? (
+                <LiveBadge title="Derived from Cloudflare Radar Top-20 domain rankings across 115 countries" />
+              ) : (
                 <span className="text-[10px] font-semibold text-[#82c8e5]/70 bg-[#82c8e5]/10 px-1.5 py-0.5 rounded-full">PTI model</span>
               )}
             </h4>

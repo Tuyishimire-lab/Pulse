@@ -675,6 +675,9 @@ export default function SitePageClient({
             {/* Device Split Bar */}
             <div className="device-split-container">
               <div className="device-labels">
+                <span className="text-[10px] font-semibold text-[#82c8e5]/70 bg-[#82c8e5]/10 px-1.5 py-0.5 rounded-full">
+                  PTI model
+                </span>
                 <span className="device-label-item">
                   <span className="device-dot desktop" style={{ backgroundColor: site.color }} />
                   Desktop: {details.desktopShare}%
@@ -812,7 +815,22 @@ export default function SitePageClient({
 
             {/* Geographic Traffic Sources */}
             <div className="geo-section">
-              <h4 className="geo-title">Top Traffic Geographies</h4>
+              <h4 className="geo-title flex items-center gap-2">
+                Top Traffic Geographies
+                {details.geoSource === 'cloudflare' ? (
+                  <span
+                    title="Derived from Cloudflare Radar Top-20 domain rankings across 115 countries"
+                    className="inline-flex items-center gap-1 text-[9px] font-extrabold text-emerald-400 bg-emerald-400/10 border border-emerald-400/20 px-1.5 py-0.5 rounded-full uppercase tracking-wider"
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                    CF Radar
+                  </span>
+                ) : (
+                  <span className="text-[10px] font-semibold text-[#82c8e5]/70 bg-[#82c8e5]/10 px-1.5 py-0.5 rounded-full">
+                    PTI model
+                  </span>
+                )}
+              </h4>
               <div className="geo-grid">
                 {details.geographies.map((geo, index) => (
                   <div key={index} className="geo-row">

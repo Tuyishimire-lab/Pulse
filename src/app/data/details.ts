@@ -1,4 +1,4 @@
-import { SiteConfig } from './sites';
+import type { SiteConfig } from './sites';
 
 export interface SiteDossier {
   description: string;
@@ -22,6 +22,8 @@ export interface SiteDetails {
   keywords: string[];
   /** Set to 'cloudflare' when geo/device/history have been upgraded with real Radar data */
   radarSource?: string;
+  geoSource?: 'cloudflare' | 'model';
+  historySource?: 'live' | 'model';
   founded: string;
   headquarters: string;
   businessModel: string;
@@ -1228,16 +1230,24 @@ export function getSiteDetails(site: SiteConfig): SiteDetails {
   const seconds = Math.floor(seedRandom(site.rank + 12) * 60);
   const visitDuration = `${minutes}m ${String(seconds).padStart(2, '0')}s`;
 
-  // Desktop/Mobile Split
+  // Sector-calibrated Desktop/Mobile Split (PTI model bounds)
+  const SECTOR_DESKTOP_BOUNDS: Record<string, [number, number]> = {
+    social: [16, 28],
+    entertainment: [24, 40],
+    ecommerce: [26, 42],
+    search: [32, 46],
+    news: [34, 50],
+    reference: [46, 62],
+    finance: [50, 66],
+    ai: [54, 70],
+    dev: [72, 86],
+  };
+  const [minDesktop, maxDesktop] = SECTOR_DESKTOP_BOUNDS[site.category] ?? [42, 58];
   const desktopRand = seedRandom(site.rank + 13);
-  let desktopShare = Math.floor(35 + desktopRand * 40); // 35% to 75%
-  
-  // Categorical bias for device shares (e.g. dev tool is desktop biased, social is mobile biased)
-  if (site.category === 'dev') {
-    desktopShare = Math.min(95, desktopShare + 15);
-  } else if (site.category === 'social' || site.category === 'entertainment') {
-    desktopShare = Math.max(15, desktopShare - 20);
-  }
+  const desktopShare = Math.min(
+    maxDesktop,
+    Math.floor(minDesktop + desktopRand * (maxDesktop - minDesktop + 1))
+  );
   const mobileShare = 100 - desktopShare;
 
   // Geographic Top Sources (Select 4 countries deterministically)
@@ -1325,6 +1335,8 @@ export function getSiteDetails(site: SiteConfig): SiteDetails {
     desktopShare,
     mobileShare,
     geographies,
+    geoSource: 'model',
+    historySource: 'model',
     trafficHistory,
     funFact,
     keywords,
