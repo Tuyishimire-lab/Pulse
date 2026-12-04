@@ -6,7 +6,8 @@
  * them via the Resend REST API.
  */
 
-import { WeeklyReport } from '../app/report/data/reportGenerator';
+import crypto from 'node:crypto';
+import type { WeeklyReport } from '../app/report/data/reportGenerator';
 
 export interface EmailDispatchResult {
   success: boolean;
@@ -25,6 +26,60 @@ function getAppBaseUrl(): string {
   return 'https://www.pulstraffic.com';
 }
 
+function resolveUnsubscribeSecret(secret?: string): string {
+  return (
+    secret ||
+    process.env.CRON_SECRET ||
+    process.env.RESEND_API_KEY ||
+    'pulse-dev-unsubscribe-secret'
+  );
+}
+
+/**
+ * Generates an HMAC-SHA256 hex token authorizing unsubscribe actions for an email.
+ */
+export function createUnsubscribeToken(email: string, secret?: string): string {
+  const normalized = email.trim().toLowerCase();
+  return crypto
+    .createHmac('sha256', resolveUnsubscribeSecret(secret))
+    .update(`unsubscribe:${normalized}`)
+    .digest('hex');
+}
+
+/**
+ * Constant-time verification of a signed unsubscribe token.
+ */
+export function verifyUnsubscribeToken(
+  email: string,
+  token: string,
+  secret?: string
+): boolean {
+  const normalized = email.trim().toLowerCase();
+  const cleanToken = token.trim().toLowerCase();
+  if (!normalized || !/^[0-9a-f]{64}$/.test(cleanToken)) {
+    return false;
+  }
+
+  const expected = createUnsubscribeToken(normalized, secret);
+  const actualBuf = Buffer.from(cleanToken, 'hex');
+  const expectedBuf = Buffer.from(expected, 'hex');
+
+  if (actualBuf.length !== expectedBuf.length) {
+    return false;
+  }
+  return crypto.timingSafeEqual(actualBuf, expectedBuf);
+}
+
+/**
+ * Builds a signed, RFC 8058-compatible unsubscribe URL for email footers and headers.
+ */
+export function buildUnsubscribeUrl(recipientEmail: string, appUrl?: string): string {
+  const normalized = recipientEmail.trim().toLowerCase();
+  const baseUrl = (appUrl || getAppBaseUrl()).replace(/\/$/, '');
+  const token = createUnsubscribeToken(normalized);
+  return `${baseUrl}/api/newsletter/subscribe?email=${encodeURIComponent(normalized)}&token=${token}`;
+}
+
 /**
  * Compiles an executive, responsive HTML email for the weekly digest.
  * Optimized for desktop and mobile email clients with fluid grid rules.
@@ -35,8 +90,9 @@ export function renderWeeklyDigestHtml(
   recipientEmail: string,
   appUrl: string = getAppBaseUrl()
 ): string {
-  const reportUrl = `${appUrl}/report/${report.slug}`;
-  const unsubscribeUrl = `${appUrl}/api/newsletter/subscribe?email=${encodeURIComponent(recipientEmail)}`;
+  const resolvedAppUrl = appUrl.replace(/\/$/, '');
+  const reportUrl = `${resolvedAppUrl}/report/${report.slug}`;
+  const unsubscribeUrl = buildUnsubscribeUrl(recipientEmail, resolvedAppUrl);
 
   // Top movers list: clean, airy rows with responsive wrapping
   const topMoversList = (report.topMovers || []).slice(0, 5).map((mover, idx) => {
@@ -405,8 +461,9 @@ export function renderWeeklyDigestText(
   recipientEmail: string,
   appUrl: string = getAppBaseUrl()
 ): string {
-  const reportUrl = `${appUrl}/report/${report.slug}`;
-  const unsubscribeUrl = `${appUrl}/api/newsletter/subscribe?email=${encodeURIComponent(recipientEmail)}`;
+  const resolvedAppUrl = appUrl.replace(/\/$/, '');
+  const reportUrl = `${resolvedAppUrl}/report/${report.slug}`;
+  const unsubscribeUrl = buildUnsubscribeUrl(recipientEmail, resolvedAppUrl);
 
   const moversText = (report.topMovers || []).slice(0, 5).map((m) => {
     const shift = m.rankChange > 0 ? `+${m.rankChange}` : `${m.rankChange}`;
@@ -463,13 +520,21 @@ export async function sendWeeklyDigestEmail(
   fromOverride?: string
 ): Promise<EmailDispatchResult> {
   const apiKey = process.env.RESEND_API_KEY;
-  const resolvedAppUrl = appUrl || getAppBaseUrl();
+  const resolvedAppUrl = (appUrl || getAppBaseUrl()).replace(/\/$/, '');
+  const unsubscribeUrl = buildUnsubscribeUrl(recipientEmail, resolvedAppUrl);
   const html = renderWeeklyDigestHtml(report, recipientEmail, resolvedAppUrl);
   const text = renderWeeklyDigestText(report, recipientEmail, resolvedAppUrl);
   const subject = `Pulse Weekly Digest: ${report.headline}`;
 
   if (!apiKey) {
-    // Graceful dry-run fallback
+    if (process.env.NODE_ENV === 'production') {
+      return {
+        success: false,
+        dryRun: false,
+        error: 'RESEND_API_KEY is not configured',
+      };
+    }
+    // Graceful dry-run fallback outside production
     console.log(`[EmailDigest Dry-Run] Dispatch simulated for ${recipientEmail}. Subject: "${subject}"`);
     return {
       success: true,
@@ -498,7 +563,7 @@ export async function sendWeeklyDigestEmail(
           html,
           text,
           headers: {
-            'List-Unsubscribe': `<${resolvedAppUrl}/api/newsletter/subscribe?email=${encodeURIComponent(recipientEmail)}>`,
+            'List-Unsubscribe': `<${unsubscribeUrl}>`,
             'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
           },
         }),
@@ -567,7 +632,7 @@ export async function sendWeeklyDigestBatch(
   appUrl?: string,
   fromOverride?: string
 ): Promise<BatchDispatchResult> {
-  const resolvedAppUrl = appUrl || getAppBaseUrl();
+  const resolvedAppUrl = (appUrl || getAppBaseUrl()).replace(/\/$/, '');
   const apiKey = process.env.RESEND_API_KEY;
   const fromEmail = fromOverride || process.env.EMAIL_FROM || 'Pulse Intelligence <digest@pulstraffic.com>';
   const subject = `Pulse Weekly Digest: ${report.headline}`;
@@ -577,13 +642,22 @@ export async function sendWeeklyDigestBatch(
       totalSubscribers: 0,
       dispatched: 0,
       failed: 0,
-      isDryRun: !apiKey,
+      isDryRun: !apiKey && process.env.NODE_ENV !== 'production',
       errors: [],
     };
   }
 
-  // Dry-run simulation when RESEND_API_KEY is not configured
+  // Fail closed in production when RESEND_API_KEY is missing; allow dry-run locally
   if (!apiKey) {
+    if (process.env.NODE_ENV === 'production') {
+      return {
+        totalSubscribers: recipientEmails.length,
+        dispatched: 0,
+        failed: recipientEmails.length,
+        isDryRun: false,
+        errors: [{ email: 'config', error: 'RESEND_API_KEY is not configured' }],
+      };
+    }
     console.log(`[EmailDigest Dry-Run] Batch dispatch simulated for ${recipientEmails.length} recipients. Subject: "${subject}"`);
     return {
       totalSubscribers: recipientEmails.length,
@@ -601,17 +675,20 @@ export async function sendWeeklyDigestBatch(
 
   for (let i = 0; i < recipientEmails.length; i += BATCH_SIZE) {
     const batch = recipientEmails.slice(i, i + BATCH_SIZE);
-    const batchPayload = batch.map((email) => ({
-      from: fromEmail,
-      to: email,
-      subject,
-      html: renderWeeklyDigestHtml(report, email, resolvedAppUrl),
-      text: renderWeeklyDigestText(report, email, resolvedAppUrl),
-      headers: {
-        'List-Unsubscribe': `<${resolvedAppUrl}/api/newsletter/subscribe?email=${encodeURIComponent(email)}>`,
-        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-      },
-    }));
+    const batchPayload = batch.map((email) => {
+      const unsubscribeUrl = buildUnsubscribeUrl(email, resolvedAppUrl);
+      return {
+        from: fromEmail,
+        to: email,
+        subject,
+        html: renderWeeklyDigestHtml(report, email, resolvedAppUrl),
+        text: renderWeeklyDigestText(report, email, resolvedAppUrl),
+        headers: {
+          'List-Unsubscribe': `<${unsubscribeUrl}>`,
+          'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+        },
+      };
+    });
 
     let batchHandled = false;
     const maxAttempts = 3;
@@ -726,4 +803,155 @@ export async function sendWeeklyDigestBatch(
     isDryRun: false,
     errors,
   };
+}
+
+/**
+ * Sends an immediate welcome email upon newsletter signup or reactivation.
+ * Fails closed in production if RESEND_API_KEY is missing.
+ */
+export async function sendWelcomeEmail(
+  recipientEmail: string,
+  appUrl?: string
+): Promise<EmailDispatchResult> {
+  const apiKey = process.env.RESEND_API_KEY;
+  const resolvedAppUrl = (appUrl || getAppBaseUrl()).replace(/\/$/, '');
+  const unsubscribeUrl = buildUnsubscribeUrl(recipientEmail, resolvedAppUrl);
+  const reportUrl = `${resolvedAppUrl}/report`;
+  const subject = 'Welcome to the Pulse Weekly Traffic Digest';
+
+  if (!apiKey) {
+    if (process.env.NODE_ENV === 'production') {
+      return {
+        success: false,
+        dryRun: false,
+        error: 'RESEND_API_KEY is not configured',
+      };
+    }
+    console.log(`[EmailDigest Dry-Run] Welcome email simulated for ${recipientEmail}.`);
+    return {
+      success: true,
+      dryRun: true,
+      id: `sim-welcome-${Date.now()}`,
+    };
+  }
+
+  const fromEmail = process.env.EMAIL_FROM || 'Pulse Intelligence <digest@pulstraffic.com>';
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${subject}</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #f8fafc; padding: 24px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="max-width: 600px; width: 100%; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
+          <tr>
+            <td style="padding: 26px 28px; background-color: #090d16;">
+              <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #82c8e5; margin-bottom: 6px;">
+                Pulse Traffic Index (PTI v3.0)
+              </div>
+              <h1 style="margin: 0; font-size: 20px; font-weight: 800; color: #ffffff; line-height: 1.3;">
+                You are subscribed to the Weekly Traffic Digest
+              </h1>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 26px 28px; color: #334155; font-size: 14px; line-height: 1.6;">
+              <p style="margin: 0 0 14px 0;">
+                Your subscription is active. Every Monday at 08:00 UTC, you will receive an executive briefing covering:
+              </p>
+              <ul style="margin: 0 0 20px 0; padding-left: 18px; color: #1e293b;">
+                <li style="margin-bottom: 6px;">Top surging and cooling global platforms across 200 flagship websites</li>
+                <li style="margin-bottom: 6px;">AI search convergence vs. traditional web gateways and sector shares</li>
+                <li>Internet health score, major ASN outages, and causal movement signals</li>
+              </ul>
+              <div style="margin: 22px 0;">
+                <a href="${reportUrl}" style="display: inline-block; padding: 11px 20px; background-color: #090d16; color: #ffffff; text-decoration: none; font-size: 13px; font-weight: 700; border-radius: 8px; margin-right: 10px;">
+                  Read Latest Weekly Report
+                </a>
+                <a href="${resolvedAppUrl}" style="display: inline-block; padding: 11px 20px; background-color: #f1f5f9; color: #0f172a; text-decoration: none; font-size: 13px; font-weight: 700; border-radius: 8px;">
+                  Open Live Observatory
+                </a>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 18px 28px; background-color: #f8fafc; border-top: 1px solid #e2e8f0; text-align: center; font-size: 11px; color: #64748b;">
+              Pulse Traffic Intelligence : Open Global Web &amp; AI Observatory
+              <br>
+              <a href="${unsubscribeUrl}" style="color: #94a3b8; text-decoration: underline;">
+                Unsubscribe from this digest
+              </a>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  const text = `PULSE WEEKLY TRAFFIC DIGEST
+--------------------------------------------------
+Your subscription is now active.
+
+Every Monday at 08:00 UTC you will receive our executive briefing covering top surging and cooling global domains, AI search convergence, sector shares, and internet health.
+
+Read the latest report: ${reportUrl}
+Open live observatory: ${resolvedAppUrl}
+
+--------------------------------------------------
+To unsubscribe at any time:
+${unsubscribeUrl}
+`;
+
+  try {
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: fromEmail,
+        to: recipientEmail.trim().toLowerCase(),
+        subject,
+        html,
+        text,
+        headers: {
+          'List-Unsubscribe': `<${unsubscribeUrl}>`,
+          'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+        },
+      }),
+    });
+
+    const data = (await response.json().catch(() => ({}))) as {
+      id?: string;
+      message?: string;
+    };
+
+    if (!response.ok) {
+      return {
+        success: false,
+        dryRun: false,
+        error: data.message || `HTTP ${response.status}`,
+      };
+    }
+
+    return {
+      success: true,
+      id: data.id,
+      dryRun: false,
+    };
+  } catch (err: unknown) {
+    return {
+      success: false,
+      dryRun: false,
+      error: err instanceof Error ? err.message : 'Unknown dispatch exception',
+    };
+  }
 }

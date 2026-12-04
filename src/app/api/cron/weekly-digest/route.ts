@@ -49,6 +49,13 @@ async function handleWeeklyDigest(request: Request) {
       });
     }
 
+    if (process.env.NODE_ENV === 'production' && !process.env.RESEND_API_KEY) {
+      return NextResponse.json(
+        { success: false, error: 'Server misconfigured: RESEND_API_KEY is not set' },
+        { status: 503 }
+      );
+    }
+
     // 3. Dispatch Idempotency Lock Check
     const force = url.searchParams.get('force') === 'true';
     if (!testRecipient) {
@@ -146,8 +153,8 @@ async function handleWeeklyDigest(request: Request) {
       fromOverride
     );
 
-    // 6. Record Dispatch Idempotency Lock
-    if (!testRecipient && batchResult.dispatched > 0) {
+    // 6. Record Dispatch Idempotency Lock (only on real non-test sends)
+    if (!testRecipient && !batchResult.isDryRun && batchResult.dispatched > 0) {
       try {
         await db.execute({
           sql: `UPDATE weekly_snapshots
@@ -158,6 +165,21 @@ async function handleWeeklyDigest(request: Request) {
       } catch (lockUpdateErr) {
         console.warn('[WeeklyDigest Cron] Failed to update digest lock:', lockUpdateErr);
       }
+    }
+
+    if (batchResult.dispatched === 0 && batchResult.failed > 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          week: report.slug,
+          subscribersCount: recipientEmails.length,
+          dispatched: batchResult.dispatched,
+          failed: batchResult.failed,
+          isDryRun: batchResult.isDryRun,
+          errors: batchResult.errors?.slice(0, 50),
+        },
+        { status: 502 }
+      );
     }
 
     return NextResponse.json({
