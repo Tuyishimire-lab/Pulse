@@ -4,7 +4,7 @@ import { getAiPolicyIndex } from '../../lib/getAiPolicyIndex';
 import { getAttributedMovers } from '../../lib/getMoveAttribution';
 import { getSites } from '../../lib/getSites';
 
-export const revalidate = 1800;
+export const revalidate = 21600;
 
 export const metadata: Metadata = {
   title: 'Watchlist & Webhook Alerts | Pulse',

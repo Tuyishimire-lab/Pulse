@@ -57,7 +57,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export const dynamicParams = true;
-export const revalidate = 3600; // ISR: re-render at most once per hour
+export const revalidate = 21600; // ISR: re-render at most once every 6 hours
 
 export default async function ComparePage({ params }: PageProps) {
   const { pair: slug } = await params;

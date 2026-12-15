@@ -4,7 +4,7 @@ import { CURRENT_YEAR } from '../../lib/currentYear';
 import { SITE_COUNT } from '../data/siteCount';
 import AiIndexClient from './AiIndexClient';
 
-export const revalidate = 3600;
+export const revalidate = 21600;
 
 export const metadata: Metadata = {
   title: `AI Crawler Policy & Edge Stack Index (${CURRENT_YEAR}) | Pulse`,

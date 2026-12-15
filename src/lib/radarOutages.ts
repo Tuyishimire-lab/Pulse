@@ -141,7 +141,7 @@ export const FALLBACK_OUTAGES: FormattedOutageItem[] = [
   },
 ];
 
-export async function fetchOutagesData(): Promise<{
+export async function fetchOutagesData(revalidateSeconds = 300): Promise<{
   source: string;
   outages: FormattedOutageItem[];
 }> {
@@ -158,7 +158,7 @@ export async function fetchOutagesData(): Promise<{
         Authorization: `Bearer ${token}`,
         Accept: 'application/json',
       },
-      next: { revalidate: 60 },
+      next: { revalidate: revalidateSeconds },
       signal: AbortSignal.timeout(5000),
     });
 

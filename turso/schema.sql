@@ -49,6 +49,7 @@ CREATE TABLE IF NOT EXISTS weekly_snapshots (
   digest_recipient_count INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_weekly_snapshots_date ON weekly_snapshots(snapshot_date DESC);
+CREATE INDEX IF NOT EXISTS idx_weekly_snapshots_digest ON weekly_snapshots(digest_dispatched_at DESC);
 
 -- 4. Per-Run Site Rank Audit Trail
 CREATE TABLE IF NOT EXISTS site_history (
@@ -153,6 +154,7 @@ CREATE TABLE IF NOT EXISTS site_ai_policy (
   rules_hash TEXT,
   fetched_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
+CREATE INDEX IF NOT EXISTS idx_site_ai_policy_fetched_at ON site_ai_policy(fetched_at DESC);
 
 -- 13. AI Crawler Policy Changelog (Diff Audit Trail)
 CREATE TABLE IF NOT EXISTS site_ai_policy_changes (
@@ -177,6 +179,7 @@ CREATE TABLE IF NOT EXISTS site_edge_stack (
   ttfb_probe_ms INTEGER,
   fetched_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
+CREATE INDEX IF NOT EXISTS idx_site_edge_stack_fetched_at ON site_edge_stack(fetched_at DESC);
 
 -- 15. Tier 2 Global Top 2,500 Tranco Domain Directory
 CREATE TABLE IF NOT EXISTS global_domains (
@@ -190,6 +193,7 @@ CREATE TABLE IF NOT EXISTS global_domains (
   updated_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 CREATE INDEX IF NOT EXISTS idx_global_domains_rank ON global_domains(tranco_rank ASC);
+CREATE INDEX IF NOT EXISTS idx_global_domains_updated_at ON global_domains(updated_at DESC);
 
 -- 16. Persistent On-Demand Domain Audit Dossiers (/domain/[hostname])
 CREATE TABLE IF NOT EXISTS domain_profiles (

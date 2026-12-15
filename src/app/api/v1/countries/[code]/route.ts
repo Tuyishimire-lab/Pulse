@@ -4,7 +4,7 @@ import { getSites } from '../../../../../lib/getSites';
 import { resolveCountrySites } from '../../../../../lib/getCountrySites';
 import { apiV1Error, apiV1Json, apiV1Options } from '../../../../../lib/apiV1';
 
-export const revalidate = 3600;
+export const revalidate = 21600;
 
 export function OPTIONS() {
   return apiV1Options();
@@ -57,16 +57,20 @@ export async function GET(
     })
     .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
 
-  return apiV1Json({
-    country: {
-      name: country.name,
-      slug: country.slug,
-      cfCode: country.cfCode,
-      internetUsers: country.internetUsers,
-      internetPenetration: country.internetPenetration,
+  return apiV1Json(
+    {
+      country: {
+        name: country.name,
+        slug: country.slug,
+        cfCode: country.cfCode,
+        internetUsers: country.internetUsers,
+        internetPenetration: country.internetPenetration,
+      },
+      source,
+      topSites,
     },
-    source,
-    topSites,
-  });
+    undefined,
+    21600
+  );
 }
 

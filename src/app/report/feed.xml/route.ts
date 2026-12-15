@@ -4,7 +4,7 @@ import {
   type WeeklyReport,
 } from '../data/reportGenerator';
 
-export const revalidate = 3600; // Cache feed at edge for 1 hour
+export const revalidate = 21600; // Cache feed at edge for 6 hours
 
 const BASE_URL = 'https://pulstraffic.com';
 
@@ -110,7 +110,7 @@ ${itemsXml ? `${itemsXml}\n  ` : '  '}</channel>
       status: 200,
       headers: {
         'Content-Type': 'application/rss+xml; charset=utf-8',
-        'Cache-Control': 'public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400',
+        'Cache-Control': 'public, max-age=3600, s-maxage=21600, stale-while-revalidate=86400',
         'X-Content-Type-Options': 'nosniff',
       },
     });

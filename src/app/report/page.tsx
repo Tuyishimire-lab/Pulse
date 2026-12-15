@@ -4,7 +4,7 @@ import NavHeader from '../components/NavHeader';
 import { getReportSummaries, ReportArchiveItem } from './data/reportGenerator';
 import { SITE_COUNT } from '../data/siteCount';
 
-export const revalidate = 3600; // ISR hourly to pick up new snapshots
+export const revalidate = 21600; // ISR every 6h to pick up new snapshots
 
 const BASE_URL = 'https://www.pulstraffic.com';
 

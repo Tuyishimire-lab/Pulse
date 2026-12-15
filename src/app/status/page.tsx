@@ -10,7 +10,7 @@ import { fetchOutagesData } from '../../lib/radarOutages';
 import { getPipelineHealthSummary } from '../../lib/pipelineHealth';
 import StatusPageClient from './StatusPageClient';
 
-export const revalidate = 60;
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: 'Live Internet Outage & Platform Status Tracker - Pulse',

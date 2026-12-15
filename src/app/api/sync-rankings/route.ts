@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
-import { getTurso, isTursoConfigured, rowsToObjects } from '../../../lib/turso';
+import { getSites } from '../../../lib/getSites';
+import { getTurso, isTursoConfigured } from '../../../lib/turso';
 import { SITES } from '../../data/sites';
 import { checkRateLimit } from '../../../lib/rateLimit';
 
-export const revalidate = 3600; // Revalidate at most once per hour
+export const revalidate = 21600; // Revalidate at most once every 6 hours
 
 interface RadarRankItem {
   rank: number;
@@ -96,18 +97,15 @@ export async function GET(req: Request) {
     const ranksObj: Record<string, number> = {};
     
     let currentSites: SyncSiteItem[] = SITES;
-    const db = getTurso();
-    if (db) {
-      try {
-        const rs = await db.execute('SELECT id, url, rank, baseline_raw FROM sites');
-        const dbSites = rowsToObjects<SyncSiteItem>(rs);
-        if (dbSites.length > 0) {
-          currentSites = dbSites;
-        }
-      } catch {
-        // Fallback to static SITES
+    try {
+      const cachedSites = await getSites();
+      if (cachedSites.length > 0) {
+        currentSites = cachedSites;
       }
+    } catch {
+      // Fallback to static SITES
     }
+    const db = getTurso();
 
     currentSites.forEach((site) => {
       // Extract domain from URL

@@ -1,13 +1,12 @@
 import { NextResponse } from 'next/server';
-import { executeWithTimeout, isTursoConfigured, parseJsonField, rowsToObjects } from '../../../lib/turso';
-import { getSiteCountryRankings } from '../../../lib/getCountrySites';
+import { getAllCountryRankings, getSiteCountryRankings } from '../../../lib/getCountrySites';
 import { deriveTopGeographiesFromRankings, type CountryRankInput } from '../../../lib/geoDerivation';
 import { COUNTRY_HUB } from '../../top-sites/data/countries';
 
-export const revalidate = 3600; // Cache per-site geography derivations for 1 hour
+export const revalidate = 21600; // Cache per-site geography derivations for 6 hours
 
 const CACHE_HEADERS = {
-  'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=300',
+  'Cache-Control': 'public, s-maxage=21600, stale-while-revalidate=43200',
 };
 
 const COUNTRY_BY_CODE = new Map(
@@ -47,42 +46,25 @@ export async function GET(req: Request) {
   const matchedByCode = new Map<string, CountryRankInput>();
   let hasLiveRadarMatch = false;
 
-  if (isTursoConfigured()) {
-    try {
-      const rs = await executeWithTimeout(
-        `SELECT cf_code, site_ids
-         FROM country_rankings
-         WHERE EXISTS (
-           SELECT 1 FROM json_each(country_rankings.site_ids) WHERE value = ?
-         )`,
-        [siteId],
-        3000
-      );
-
-      if (rs) {
-        const rows = rowsToObjects<{ cf_code: string; site_ids: unknown }>(rs);
-        for (const row of rows) {
-          const code = row.cf_code?.trim().toUpperCase();
-          if (!code) continue;
-          const siteIds = parseJsonField<string[]>(row.site_ids, []);
-          const idx = siteIds.indexOf(siteId);
-          if (idx >= 0 && idx < 20) {
-            const meta = COUNTRY_BY_CODE.get(code);
-            if (meta) {
-              matchedByCode.set(code, {
-                cfCode: code,
-                name: meta.name,
-                rank: idx + 1,
-                internetUsers: meta.internetUsers,
-              });
-              hasLiveRadarMatch = true;
-            }
-          }
+  try {
+    const rankingsMap = await getAllCountryRankings();
+    for (const [code, row] of rankingsMap) {
+      const idx = row.siteIds.indexOf(siteId);
+      if (idx >= 0 && idx < 20) {
+        const meta = COUNTRY_BY_CODE.get(code);
+        if (meta) {
+          matchedByCode.set(code, {
+            cfCode: code,
+            name: meta.name,
+            rank: idx + 1,
+            internetUsers: meta.internetUsers,
+          });
+          hasLiveRadarMatch = true;
         }
       }
-    } catch (err) {
-      console.warn(`[radar-site] Turso country_rankings lookup failed for ${siteId}:`, err);
     }
+  } catch (err) {
+    console.warn(`[radar-site] Cached country_rankings lookup failed for ${siteId}:`, err);
   }
 
   // Merge regional/pinned fallback rankings across curated countries when not present in live rows

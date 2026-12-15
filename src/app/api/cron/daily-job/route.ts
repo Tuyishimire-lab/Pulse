@@ -12,6 +12,7 @@ import { generateAIStories, SiteSnapshot, CategoryTotal } from '../../../../util
 import { ALL_COUNTRIES, CountryData } from '../../../top-sites/data/countries';
 import { ensureTwentyCountrySites, matchRadarDomainToSiteId } from '../../../../lib/getCountrySites';
 import { submitToIndexNow } from '../../../../lib/indexnow';
+import { safeRevalidateTag } from '../../../../lib/revalidateCache';
 import { cronAuthError } from '../../../../lib/auth';
 import {
   calculateIntraweekMetrics,
@@ -708,6 +709,12 @@ export async function GET(request: Request) {
       );
     } catch { /* non-critical */ }
 
+    // ── 10. Invalidate shared Next.js Data Cache tags ────────────────────────
+    safeRevalidateTag('pulse-sites');
+    safeRevalidateTag('pulse-history');
+    safeRevalidateTag('pulse-countries');
+    safeRevalidateTag('pulse-health');
+
     return NextResponse.json({
       success: true,
       message: `Cron completed: ${sites.length} sites, ${countriesRefreshed} countries refreshed, ${historyInsertions.length} history points (${HISTORY_HOURS}h cadence)`,
@@ -729,6 +736,12 @@ export async function GET(request: Request) {
         });
       }
     } catch { /* swallow - we're already in the error path */ }
+    // ── 10. Invalidate shared Next.js Data Cache tags ────────────────────────
+    safeRevalidateTag('pulse-sites');
+    safeRevalidateTag('pulse-history');
+    safeRevalidateTag('pulse-countries');
+    safeRevalidateTag('pulse-health');
+
     return NextResponse.json({ success: false, error: errorMessage }, { status: 500 });
   }
 }

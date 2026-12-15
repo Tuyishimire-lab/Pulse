@@ -14,6 +14,7 @@ import {
 } from './domainAudit';
 import type { BotStatus, PolicyTier } from './aiPolicyMetrics';
 import { normalizeBotStatus, normalizePolicyTier } from './aiPolicyMetrics';
+import { cachedQuery } from './cachedQuery';
 import { getSiteEnrichment } from './getSiteEnrichment';
 import { getSites } from './getSites';
 import { submitToIndexNow } from './indexnow';
@@ -542,6 +543,84 @@ export async function getOrAuditDomainProfile(
   };
 }
 
+const getCachedGlobalDomainTotalCount = cachedQuery(
+  async function fetchGlobalDomainTotalCount(): Promise<number> {
+    if (!isTursoConfigured()) return 0;
+    const rs = await executeWithTimeout('SELECT COUNT(*) AS cnt FROM global_domains', [], 2500);
+    const row = rs ? rowToObject<{ cnt?: number }>(rs) : null;
+    return Number(row?.cnt ?? 0);
+  },
+  ['pulse-global-domains-count-v1'],
+  { revalidate: 21600, tags: ['pulse-domains'] }
+);
+
+const getCachedDefaultGlobalDirectory = cachedQuery(
+  async function fetchDefaultGlobalDirectory(): Promise<GlobalDomainDirectoryResult> {
+    const limit = 25;
+    if (isTursoConfigured()) {
+      const [total, rowsRs] = await Promise.all([
+        getCachedGlobalDomainTotalCount(),
+        executeWithTimeout(
+          `SELECT gd.domain, gd.tranco_rank, gd.estimated_monthly, gd.estimated_rate, gd.baseline,
+                  gd.catalog_site_id, gd.list_date, dp.policy_tier, dp.cdn_provider
+           FROM global_domains gd
+           LEFT JOIN domain_profiles dp ON dp.domain = gd.domain
+           ORDER BY gd.tranco_rank ASC
+           LIMIT ? OFFSET 0`,
+          [limit],
+          2500
+        ),
+      ]);
+
+      if (rowsRs && total > 0) {
+        const items = rowsToObjects<Record<string, unknown>>(rowsRs).map((r) => ({
+          domain: String(r.domain),
+          trancoRank: Number(r.tranco_rank),
+          estimatedMonthly: Number(r.estimated_monthly),
+          estimatedRate: Number(r.estimated_rate),
+          baseline: String(r.baseline),
+          catalogSiteId: typeof r.catalog_site_id === 'string' ? r.catalog_site_id : null,
+          listDate: String(r.list_date ?? ''),
+          policyTier: typeof r.policy_tier === 'string' ? normalizePolicyTier(r.policy_tier) : null,
+          cdnProvider: typeof r.cdn_provider === 'string' ? r.cdn_provider : null,
+        }));
+
+        return {
+          items,
+          total,
+          page: 1,
+          limit,
+          totalPages: Math.max(1, Math.ceil(total / limit)),
+          listDate: items[0]?.listDate ?? null,
+          source: 'turso',
+        };
+      }
+    }
+
+    const sites = await getSites();
+    const slice = sites.slice(0, limit);
+    return {
+      items: slice.map((s) => ({
+        domain: cleanDomain(s.url),
+        trancoRank: s.rank,
+        estimatedMonthly: s.baselineRaw,
+        estimatedRate: s.rate,
+        baseline: s.baseline,
+        catalogSiteId: s.id,
+        listDate: 'flagship',
+      })),
+      total: sites.length,
+      page: 1,
+      limit,
+      totalPages: Math.max(1, Math.ceil(sites.length / limit)),
+      listDate: null,
+      source: 'catalog-fallback',
+    };
+  },
+  ['pulse-global-domains-page1-v1'],
+  { revalidate: 21600, tags: ['pulse-domains'] }
+);
+
 export async function getGlobalDomainDirectory(params: {
   q?: string;
   page?: number;
@@ -552,6 +631,10 @@ export async function getGlobalDomainDirectory(params: {
   const page = Math.max(1, Math.round(params.page ?? 1));
   const limit = Math.min(Math.max(Math.round(params.limit ?? 25), 1), 100);
   const flagshipOnly = Boolean(params.flagshipOnly);
+
+  if (!q && !flagshipOnly && page === 1 && limit === 25) {
+    return getCachedDefaultGlobalDirectory();
+  }
 
   if (isTursoConfigured()) {
     const clauses: string[] = [];
@@ -568,8 +651,12 @@ export async function getGlobalDomainDirectory(params: {
     const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
     const offset = (page - 1) * limit;
 
-    const [countRs, rowsRs] = await Promise.all([
-      executeWithTimeout(`SELECT COUNT(*) AS cnt FROM global_domains gd ${whereSql}`, args, 2500),
+    const [total, rowsRs] = await Promise.all([
+      clauses.length === 0
+        ? getCachedGlobalDomainTotalCount()
+        : executeWithTimeout(`SELECT COUNT(*) AS cnt FROM global_domains gd ${whereSql}`, args, 2500).then(
+            (rs) => Number((rs ? rowToObject<{ cnt?: number }>(rs)?.cnt : 0) ?? 0)
+          ),
       executeWithTimeout(
         `SELECT gd.domain, gd.tranco_rank, gd.estimated_monthly, gd.estimated_rate, gd.baseline,
                 gd.catalog_site_id, gd.list_date, dp.policy_tier, dp.cdn_provider
@@ -582,9 +669,6 @@ export async function getGlobalDomainDirectory(params: {
         2500
       ),
     ]);
-
-    const countRow = countRs ? rowToObject<{ cnt?: number }>(countRs) : null;
-    const total = Number(countRow?.cnt ?? 0);
 
     if (rowsRs && total > 0) {
       const items = rowsToObjects<Record<string, unknown>>(rowsRs).map((r) => ({
@@ -611,7 +695,7 @@ export async function getGlobalDomainDirectory(params: {
     }
 
     // If query returned zero matching rows in Turso while table itself is populated, return empty page honestly
-    if (rowsRs && countRow && (q || flagshipOnly)) {
+    if (rowsRs && (q || flagshipOnly)) {
       return {
         items: [],
         total: 0,
@@ -655,35 +739,51 @@ export async function getGlobalDomainDirectory(params: {
   };
 }
 
+const getCachedRecentlyAuditedDomains = cachedQuery(
+  async function fetchRecentlyAuditedDomains(safeLimit: number): Promise<RecentAuditedDomainSummary[]> {
+    if (!isTursoConfigured()) return [];
+    const rs = await executeWithTimeout(
+      `SELECT domain, name, category, baseline, tranco_rank, policy_tier, cdn_provider, color, audited_at
+       FROM domain_profiles
+       ORDER BY audited_at DESC
+       LIMIT ?`,
+      [safeLimit],
+      2000
+    );
+    if (!rs) return [];
+    return rowsToObjects<Record<string, unknown>>(rs).map((r) => ({
+      domain: String(r.domain),
+      name: String(r.name),
+      category: String(r.category ?? 'reference'),
+      baseline: String(r.baseline ?? ''),
+      trancoRank: typeof r.tranco_rank === 'number' ? r.tranco_rank : null,
+      policyTier: normalizePolicyTier(r.policy_tier),
+      cdnProvider: String(r.cdn_provider ?? 'Unknown'),
+      color: String(r.color ?? '#82c8e5'),
+      auditedAt: String(r.audited_at ?? ''),
+    }));
+  },
+  ['pulse-recent-domain-audits-v1'],
+  { revalidate: 1800, tags: ['pulse-domains'] }
+);
+
 export async function getRecentlyAuditedDomains(limit = 12): Promise<RecentAuditedDomainSummary[]> {
-  if (!isTursoConfigured()) return [];
   const safeLimit = Math.min(Math.max(Math.round(limit), 1), 200);
-  const rs = await executeWithTimeout(
-    `SELECT domain, name, category, baseline, tranco_rank, policy_tier, cdn_provider, color, audited_at
-     FROM domain_profiles
-     ORDER BY audited_at DESC
-     LIMIT ?`,
-    [safeLimit],
-    2000
-  );
-  if (!rs) return [];
-  return rowsToObjects<Record<string, unknown>>(rs).map((r) => ({
-    domain: String(r.domain),
-    name: String(r.name),
-    category: String(r.category ?? 'reference'),
-    baseline: String(r.baseline ?? ''),
-    trancoRank: typeof r.tranco_rank === 'number' ? r.tranco_rank : null,
-    policyTier: normalizePolicyTier(r.policy_tier),
-    cdnProvider: String(r.cdn_provider ?? 'Unknown'),
-    color: String(r.color ?? '#82c8e5'),
-    auditedAt: String(r.audited_at ?? ''),
-  }));
+  return getCachedRecentlyAuditedDomains(safeLimit);
 }
 
+const getCachedAuditedProfileCount = cachedQuery(
+  async function fetchAuditedProfileCount(): Promise<number> {
+    if (!isTursoConfigured()) return 0;
+    const rs = await executeWithTimeout('SELECT COUNT(*) AS cnt FROM domain_profiles', [], 1500);
+    const row = rs ? rowToObject<{ cnt?: number }>(rs) : null;
+    return Number(row?.cnt ?? 0);
+  },
+  ['pulse-audited-profile-count-v1'],
+  { revalidate: 1800, tags: ['pulse-domains'] }
+);
+
 export async function getAuditedProfileCount(): Promise<number> {
-  if (!isTursoConfigured()) return 0;
-  const rs = await executeWithTimeout('SELECT COUNT(*) AS cnt FROM domain_profiles', [], 1500);
-  const row = rs ? rowToObject<{ cnt?: number }>(rs) : null;
-  return Number(row?.cnt ?? 0);
+  return getCachedAuditedProfileCount();
 }
 

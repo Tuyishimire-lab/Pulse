@@ -6,7 +6,7 @@ import {
   getRecentlyAuditedDomains,
 } from '../../lib/auditDomainLive';
 
-export const revalidate = 1800;
+export const revalidate = 21600;
 
 export const metadata: Metadata = {
   title: 'Global Domain Explorer (Top 2,500+) & Live Domain Audit | Pulse',

@@ -398,7 +398,7 @@ export default function StatusPageClient({
                     </div>
                     <div className="flex items-center justify-between text-[11px] pt-2 border-t border-white/[0.05]">
                       <span className="font-mono text-[#82c8e5] tabular-nums">
-                        {p.rowCount.toLocaleString('en-US')} rows
+                        {p.rowCount > 0 ? `${p.rowCount.toLocaleString('en-US')} rows` : (p.scaleLabel || p.detail || 'Monitored')}
                       </span>
                       <span className="text-[#94a3b8] font-mono">{p.ageLabel}</span>
                     </div>

@@ -17,12 +17,12 @@
 import { cache } from 'react';
 import { SITES, SITE_META, type SiteConfig } from '../app/data/sites';
 import type { SiteDbRow } from '../types/radar';
+import { cachedQuery } from './cachedQuery';
 import { parseTrafficMetric } from './metrics';
 import {
   executeWithTimeout,
   isTursoConfigured,
   parseJsonField,
-  rowToObject,
   rowsToObjects,
 } from './turso';
 
@@ -51,129 +51,84 @@ function rowToSiteConfig(
   } as SiteConfig;
 }
 
-/**
- * Fetch all sites from Turso, merged with static metadata and weekly snapshot rank history.
- * Falls back to SITES from sites.ts if Turso is unreachable.
- * Wrapped in React.cache() to deduplicate multiple calls during the same render pass.
- */
-export const getSites = cache(async function getSites(_revalidate = 60): Promise<SiteConfig[]> {
-  void _revalidate;
+const getCachedSites = cachedQuery(
+  async function fetchSitesFromTurso(): Promise<SiteConfig[]> {
+    if (isTursoConfigured()) {
+      try {
+        const [sitesRs, snapsRs] = await Promise.all([
+          executeWithTimeout(
+            `SELECT id, name, url, rank, category, baseline, baseline_raw, rate, progress, keywords, rank_history, updated_at
+             FROM sites
+             ORDER BY rank ASC`,
+            [],
+            2500
+          ),
+          executeWithTimeout(
+            `SELECT snapshot_date, sites_data
+             FROM weekly_snapshots
+             ORDER BY snapshot_date ASC`,
+            [],
+            2500
+          ),
+        ]);
 
-  if (isTursoConfigured()) {
-    try {
-      const [sitesRs, snapsRs] = await Promise.all([
-        executeWithTimeout(
-          `SELECT id, name, url, rank, category, baseline, baseline_raw, rate, progress, keywords, rank_history, updated_at
-           FROM sites
-           ORDER BY rank ASC`,
-          [],
-          2500
-        ),
-        executeWithTimeout(
-          `SELECT snapshot_date, sites_data
-           FROM weekly_snapshots
-           ORDER BY snapshot_date ASC`,
-          [],
-          2500
-        ),
-      ]);
+        const rankHistoryMap: Record<string, { rank: number; date: string }[]> = {};
+        if (snapsRs) {
+          const snapshots = rowsToObjects<{
+            snapshot_date: string | null;
+            sites_data: unknown;
+          }>(snapsRs);
 
-      const rankHistoryMap: Record<string, { rank: number; date: string }[]> = {};
-      if (snapsRs) {
-        const snapshots = rowsToObjects<{
-          snapshot_date: string | null;
-          sites_data: unknown;
-        }>(snapsRs);
-
-        for (const snap of snapshots) {
-          const dateStr = snap.snapshot_date ? String(snap.snapshot_date).split('T')[0] : '';
-          const parsedSites = parseJsonField<{ id: string; rank: number }[]>(
-            snap.sites_data,
-            []
-          );
-          for (const item of parsedSites) {
-            if (item && item.id && typeof item.rank === 'number') {
-              if (!rankHistoryMap[item.id]) rankHistoryMap[item.id] = [];
-              rankHistoryMap[item.id].push({ rank: item.rank, date: dateStr });
+          for (const snap of snapshots) {
+            const dateStr = snap.snapshot_date ? String(snap.snapshot_date).split('T')[0] : '';
+            const parsedSites = parseJsonField<{ id: string; rank: number }[]>(
+              snap.sites_data,
+              []
+            );
+            for (const item of parsedSites) {
+              if (item && item.id && typeof item.rank === 'number') {
+                if (!rankHistoryMap[item.id]) rankHistoryMap[item.id] = [];
+                rankHistoryMap[item.id].push({ rank: item.rank, date: dateStr });
+              }
             }
           }
         }
-      }
 
-      if (sitesRs) {
-        const rows = rowsToObjects<SiteDbRow>(sitesRs);
-        if (rows.length > 0) {
-          const dbSites = rows.map((row) => rowToSiteConfig(row, rankHistoryMap[row.id]));
-          const dbSiteIds = new Set(dbSites.map((s) => s.id));
-          const missingFromDb = SITES.filter((s) => !dbSiteIds.has(s.id));
-          return [...dbSites, ...missingFromDb];
+        if (sitesRs) {
+          const rows = rowsToObjects<SiteDbRow>(sitesRs);
+          if (rows.length > 0) {
+            const dbSites = rows.map((row) => rowToSiteConfig(row, rankHistoryMap[row.id]));
+            const dbSiteIds = new Set(dbSites.map((s) => s.id));
+            const missingFromDb = SITES.filter((s) => !dbSiteIds.has(s.id));
+            return [...dbSites, ...missingFromDb];
+          }
         }
+      } catch (err) {
+        console.warn('[getSites] Turso unreachable:', err);
       }
-    } catch (err) {
-      console.warn('[getSites] Turso unreachable:', err);
     }
-  }
 
-  return SITES;
+    return SITES;
+  },
+  ['pulse-sites-v1'],
+  { revalidate: 21600, tags: ['pulse-sites'] }
+);
+
+/**
+ * Fetch all sites from Turso, merged with static metadata and weekly snapshot rank history.
+ * Falls back to SITES from sites.ts if Turso is unreachable.
+ * Backed by a 6-hour cross-request Data Cache + React.cache() per-request memoization.
+ */
+export const getSites = cache(async function getSites(_revalidate = 21600): Promise<SiteConfig[]> {
+  void _revalidate;
+  return getCachedSites();
 });
 
 /**
- * Fetch a single site by ID.
- * Tries Turso first, falls back to SITES static lookup.
- * Wrapped in React.cache() to deduplicate calls between generateMetadata and Page.
+ * Fetch a single site by ID from the cached sites list.
+ * Avoids extra Turso `weekly_snapshots` and `sites` reads on every `/sites/[id]` render.
  */
 export const getSiteById = cache(async function getSiteById(id: string): Promise<SiteConfig | null> {
-  if (isTursoConfigured()) {
-    try {
-      const [siteRs, snapsRs] = await Promise.all([
-        executeWithTimeout(
-          `SELECT id, name, url, rank, category, baseline, baseline_raw, rate, progress, keywords, rank_history, updated_at
-           FROM sites
-           WHERE id = ?
-           LIMIT 1`,
-          [id],
-          2500
-        ),
-        executeWithTimeout(
-          `SELECT snapshot_date, sites_data
-           FROM weekly_snapshots
-           ORDER BY snapshot_date ASC`,
-          [],
-          2500
-        ),
-      ]);
-
-      let siteHistory: { rank: number; date: string }[] | undefined = undefined;
-      if (snapsRs) {
-        const snapshots = rowsToObjects<{
-          snapshot_date: string | null;
-          sites_data: unknown;
-        }>(snapsRs);
-        const hist: { rank: number; date: string }[] = [];
-        for (const snap of snapshots) {
-          const dateStr = snap.snapshot_date ? String(snap.snapshot_date).split('T')[0] : '';
-          const parsedSites = parseJsonField<{ id: string; rank: number }[]>(
-            snap.sites_data,
-            []
-          );
-          const item = parsedSites.find((s) => s && s.id === id);
-          if (item && typeof item.rank === 'number') {
-            hist.push({ rank: item.rank, date: dateStr });
-          }
-        }
-        if (hist.length > 0) siteHistory = hist;
-      }
-
-      if (siteRs) {
-        const row = rowToObject<SiteDbRow>(siteRs);
-        if (row) {
-          return rowToSiteConfig(row, siteHistory);
-        }
-      }
-    } catch {
-      // Fallback to static lookup
-    }
-  }
-
-  return SITES.find((s) => s.id === id) ?? null;
+  const sites = await getSites();
+  return sites.find((s) => s.id === id) ?? null;
 });

@@ -9,7 +9,7 @@ import {
 import { CURRENT_YEAR } from '../../lib/currentYear';
 import BenchmarkClient from './BenchmarkClient';
 
-export const revalidate = 3600;
+export const revalidate = 21600;
 
 export const metadata: Metadata = {
   title: `Cohort Benchmark Builder: Multi-Site Intelligence (${CURRENT_YEAR}) | Pulse`,

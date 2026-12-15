@@ -60,7 +60,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export const dynamicParams = true;
-export const revalidate = 3600; // ISR: re-check hourly to pick up new snapshots
+export const revalidate = 21600; // ISR: re-check every 6h to pick up new snapshots
 
 export default async function ReportPage({ params }: PageProps) {
   const { week: rawSlug } = await params;

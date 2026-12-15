@@ -5,7 +5,8 @@ export interface PipelineFreshnessInput {
   name: string;
   cadence: string;
   lastRunAt: string | null;
-  rowCount: number;
+  rowCount?: number;
+  scaleLabel?: string;
   maxAgeHours: number;
   allowPending?: boolean;
   detail?: string;
@@ -20,6 +21,7 @@ export interface PipelineStatusItem {
   ageHours: number | null;
   ageLabel: string;
   rowCount: number;
+  scaleLabel?: string;
   maxAgeHours: number;
   detail?: string;
 }
@@ -58,7 +60,7 @@ export function evaluatePipelineFreshness(
   input: PipelineFreshnessInput,
   nowMs: number = Date.now()
 ): PipelineStatusItem {
-  const rowCount = Number.isFinite(input.rowCount) ? Math.max(0, Math.round(input.rowCount)) : 0;
+  const rowCount = Number.isFinite(input.rowCount) ? Math.max(0, Math.round(input.rowCount ?? 0)) : 0;
 
   if (!input.lastRunAt) {
     const state: PipelineHealthState = input.allowPending ? 'pending' : 'stale';
@@ -71,6 +73,7 @@ export function evaluatePipelineFreshness(
       ageHours: null,
       ageLabel: formatRelativeAge(null, state),
       rowCount,
+      scaleLabel: input.scaleLabel,
       maxAgeHours: input.maxAgeHours,
       detail: input.detail,
     };
@@ -87,6 +90,7 @@ export function evaluatePipelineFreshness(
       ageHours: null,
       ageLabel: 'Invalid timestamp',
       rowCount,
+      scaleLabel: input.scaleLabel,
       maxAgeHours: input.maxAgeHours,
       detail: input.detail,
     };
@@ -104,6 +108,7 @@ export function evaluatePipelineFreshness(
     ageHours,
     ageLabel: formatRelativeAge(ageHours, state),
     rowCount,
+    scaleLabel: input.scaleLabel,
     maxAgeHours: input.maxAgeHours,
     detail: input.detail,
   };

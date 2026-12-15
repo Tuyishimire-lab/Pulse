@@ -2,7 +2,7 @@ import { ImageResponse } from 'next/og';
 import { getAiPolicyIndex } from '../../lib/getAiPolicyIndex';
 import { CURRENT_YEAR } from '../../lib/currentYear';
 
-export const revalidate = 3600;
+export const revalidate = 21600;
 export const alt = `AI Crawler Policy & Edge Stack Index (${CURRENT_YEAR}) | Pulse`;
 export const size = {
   width: 1200,

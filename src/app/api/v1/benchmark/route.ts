@@ -9,7 +9,7 @@ import {
 } from '../../../../lib/benchmarkCohort';
 import { apiV1Json, apiV1Options } from '../../../../lib/apiV1';
 
-export const revalidate = 3600;
+export const revalidate = 21600;
 
 export function OPTIONS() {
   return apiV1Options();
@@ -68,9 +68,13 @@ export async function GET(req: NextRequest) {
 
   const result = computeCohortBenchmark(cohortItems);
 
-  return apiV1Json(result, {
-    selectedIds,
-    shareUrl: `https://www.pulstraffic.com/benchmark?sites=${selectedIds.join(',')}`,
-  });
+  return apiV1Json(
+    result,
+    {
+      selectedIds,
+      shareUrl: `https://www.pulstraffic.com/benchmark?sites=${selectedIds.join(',')}`,
+    },
+    21600
+  );
 }
 

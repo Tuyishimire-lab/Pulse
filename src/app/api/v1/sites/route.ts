@@ -3,7 +3,7 @@ import { getSites } from '../../../../lib/getSites';
 import { assignConfidenceBand } from '../../../../app/report/data/telemetryCalculators';
 import { apiV1Json, apiV1Options } from '../../../../lib/apiV1';
 
-export const revalidate = 3600;
+export const revalidate = 21600;
 
 export function OPTIONS() {
   return apiV1Options();
@@ -47,11 +47,15 @@ export async function GET(req: NextRequest) {
     updatedAt: site.updated_at ?? null,
   }));
 
-  return apiV1Json(sliced, {
-    total: filtered.length,
-    limit,
-    offset,
-    returned: sliced.length,
-  });
+  return apiV1Json(
+    sliced,
+    {
+      total: filtered.length,
+      limit,
+      offset,
+      returned: sliced.length,
+    },
+    21600
+  );
 }
 

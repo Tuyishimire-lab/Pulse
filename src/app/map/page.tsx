@@ -1,7 +1,7 @@
 import { Metadata } from 'next';
 import { ALL_COUNTRIES } from '../top-sites/data/countries';
 import { getSites } from '../../lib/getSites';
-import { executeWithTimeout, isTursoConfigured, parseJsonField, rowsToObjects } from '../../lib/turso';
+import { getAllCountryRankings, type CountryRankingCacheEntry } from '../../lib/getCountrySites';
 import { fetchOutagesData } from '../../lib/radarOutages';
 import MapClientWrapper from './MapClientWrapper';
 import { CURRENT_YEAR } from '../../lib/currentYear';
@@ -32,7 +32,7 @@ export const metadata: Metadata = {
   },
 };
 
-export const revalidate = 86400;
+export const revalidate = 21600;
 
 // Platforms that top almost every country's Radar list (search, OS/telemetry, CDN, Meta apps,
 // ChatGPT). Always skipped so each country's distinctive platform shows through.
@@ -48,54 +48,23 @@ const UBIQUITY_SHARE = 1 / 3;
 const RADAR_HEAD = 15;
 const MIN_ROWS_FOR_UBIQUITY = 20;
 
-function ubiquitousSites(rankings: Map<string, RankingRow>): Set<string> {
+function ubiquitousSites(rankings: Map<string, CountryRankingCacheEntry>): Set<string> {
   const out = new Set(GLOBAL_GIANTS);
   if (rankings.size < MIN_ROWS_FOR_UBIQUITY) return out;
   const freq = new Map<string, number>();
   for (const r of rankings.values()) {
-    for (const id of new Set((r.site_ids ?? []).slice(0, RADAR_HEAD))) freq.set(id, (freq.get(id) ?? 0) + 1);
+    for (const id of new Set((r.siteIds ?? []).slice(0, RADAR_HEAD))) freq.set(id, (freq.get(id) ?? 0) + 1);
   }
   for (const [id, n] of freq) if (n / rankings.size > UBIQUITY_SHARE) out.add(id);
   return out;
-}
-
-interface RankingRow {
-  cf_code: string;
-  site_ids: string[] | null;
-  updated_at: string;
-}
-
-async function getCountryRankings(): Promise<Map<string, RankingRow>> {
-  if (!isTursoConfigured()) return new Map();
-  try {
-    const rs = await executeWithTimeout(
-      'SELECT cf_code, site_ids, updated_at FROM country_rankings',
-      [],
-      3000
-    );
-    if (!rs) return new Map();
-    const rows = rowsToObjects<{ cf_code: string; site_ids: unknown; updated_at: string }>(rs);
-    return new Map(
-      rows.map((r) => [
-        r.cf_code.toUpperCase(),
-        {
-          cf_code: r.cf_code,
-          site_ids: parseJsonField<string[]>(r.site_ids, []),
-          updated_at: r.updated_at,
-        },
-      ])
-    );
-  } catch {
-    return new Map();
-  }
 }
 
 export default async function MapPage() {
   // Live site data, Cloudflare Radar country rankings, and active outages
   const [liveSites, rankings, outagePayload] = await Promise.all([
     getSites(),
-    getCountryRankings(),
-    fetchOutagesData().catch(() => ({ outages: [], source: 'fallback' })),
+    getAllCountryRankings(),
+    fetchOutagesData(21600).catch(() => ({ outages: [], source: 'fallback' })),
   ]);
   const siteById = Object.fromEntries(liveSites.map((s) => [s.id, s]));
   const globalSites = ubiquitousSites(rankings);
@@ -143,7 +112,7 @@ export default async function MapPage() {
       // Distinctive platform: Cloudflare Radar ranking first, curated pinned list as fallback
       const ranking = rankings.get(code);
       const pickLocal = (ids: string[]) => ids.find((id) => siteById[id] && !globalSites.has(id));
-      const radarIds = ranking?.site_ids ?? [];
+      const radarIds = ranking?.siteIds ?? [];
       const radarLocal = pickLocal(radarIds.slice(0, RADAR_HEAD));
       const curatedLocal = radarLocal ? undefined : pickLocal(c.pinnedSiteIds ?? []);
       const localId = radarLocal ?? curatedLocal ?? null;
@@ -177,7 +146,7 @@ export default async function MapPage() {
           localPlatformId: localId,
           localPlatformName: localSite?.name ?? null,
           localPlatformSource: radarLocal ? ('radar' as const) : curatedLocal ? ('curated' as const) : null,
-          radarUpdatedAt: radarLocal ? ranking?.updated_at ?? null : null,
+          radarUpdatedAt: radarLocal ? ranking?.updatedAt ?? null : null,
           topSites,
           topSitesSource: radarIds.length > 0 ? ('radar' as const) : ('curated' as const),
           activeOutageCount: outageCountsByCode.get(code) ?? 0,

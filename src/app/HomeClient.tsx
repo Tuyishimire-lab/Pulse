@@ -26,12 +26,14 @@ const CompareModal = dynamic(() => import('./components/CompareModal'), { ssr: f
 const EmbedWidgetModal = dynamic(() => import('./components/EmbedWidgetModal'), { ssr: false });
 
 interface HomeClientProps {
-  /** Sites pre-fetched from Supabase server-side (avoids client waterfall) */
+  /** Sites pre-fetched from Turso server-side (avoids client waterfall) */
   initialSites: SiteConfig[];
   /** Radar stats pre-fetched server-side */
   initialRadarStats: RadarStatsData | null;
   /** Marquee items pre-fetched server-side */
   initialMarquee: MarqueeItem[];
+  /** Latest sync timestamp derived from initialSites server-side */
+  initialLastSynced?: string | null;
 }
 
 const emptySubscribe = () => () => {};
@@ -40,6 +42,7 @@ export default function HomeClient({
   initialSites,
   initialRadarStats,
   initialMarquee,
+  initialLastSynced = null,
 }: HomeClientProps) {
   // ── UI State ─────────────────────────────────────────────────────────────
   const [activeCategory, setActiveCategory] = useState('all');
@@ -56,8 +59,7 @@ export default function HomeClient({
 
   // ── Seed with server-fetched data ────────────────────────────────────────
   const dbSites = initialSites;
-  // lastSynced is authoritative only from /api/health (reads sync_log written by cron).
-  const [lastSynced, setLastSynced] = useState<string | null>(null);
+  const [lastSynced] = useState<string | null>(initialLastSynced);
 
   // ── Watchlist & Channels ─────────────────────────────────────────────────
   const [watchlistIds, setWatchlistIds] = useState<string[]>([]);
@@ -196,14 +198,6 @@ export default function HomeClient({
         try { setCustomSites(JSON.parse(storedCustom)); } catch {}
       }
     }, 0);
-
-    // Fetch authoritative last-sync timestamp from /api/health
-    fetch('/api/health')
-      .then((res) => res.ok ? res.json() : Promise.reject(new Error("API Error")))
-      .then((data) => {
-        if (data?.lastSyncedAt) setLastSynced(data.lastSyncedAt);
-      })
-      .catch(() => { /* non-fatal: badge stays hidden */ });
 
     return () => clearTimeout(timer);
   }, []);

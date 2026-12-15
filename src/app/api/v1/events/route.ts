@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { apiV1Json, apiV1Options } from '../../../../lib/apiV1';
 import { getAttributedMovers } from '../../../../lib/getMoveAttribution';
 
-export const revalidate = 1800;
+export const revalidate = 21600;
 
 export function OPTIONS() {
   return apiV1Options();
@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
       totalMatching: filtered.length,
       limit,
     },
-    1800
+    21600
   );
 }
 

@@ -9,9 +9,12 @@
 //   - Sparklines are the site's real rank series inside the window.
 //   - If there isn't enough history for a timeframe, it is marked unavailable - never padded or simulated.
 
+import { cache } from 'react';
 import { SITES, SITE_META, CATEGORIES } from '../app/data/sites';
 import { getCompareSlug } from '../app/compare/data/pairs';
-import { executeWithTimeout, isTursoConfigured, parseJsonField, rowsToObjects } from './turso';
+import { cachedQuery } from './cachedQuery';
+import { getSites } from './getSites';
+import { executeWithTimeout, isTursoConfigured, parseJsonField, rowToObject, rowsToObjects } from './turso';
 
 export type Timeframe = '24h' | '7d' | '30d';
 
@@ -121,24 +124,61 @@ export function groupHistory(rows: { recorded_at: string; site_id: string; rank:
     .sort((a, b) => a.time - b.time);
 }
 
+const TRENDING_LOOKBACK_HOURS = [6, 12, 24, 48, 96, 144, 168];
+
 async function fetchHistory(): Promise<Snapshot[]> {
-  const since = new Date(Date.now() - 9 * DAY).toISOString();
-  const rows: { recorded_at: string; site_id: string; rank: number }[] = [];
-  for (let offset = 0; offset < 12000; offset += 1000) {
-    const rs = await executeWithTimeout(
-      `SELECT recorded_at, site_id, rank
-       FROM site_history
-       WHERE rank IS NOT NULL AND recorded_at >= ?
-       ORDER BY recorded_at DESC, site_id ASC
-       LIMIT ? OFFSET ?`,
-      [since, 1000, offset],
-      3000
-    );
-    if (!rs) break;
-    const batch = rowsToObjects<{ recorded_at: string; site_id: string; rank: number }>(rs);
-    rows.push(...batch);
-    if (batch.length < 1000) break;
-  }
+  const newestRs = await executeWithTimeout(
+    `SELECT recorded_at
+     FROM site_history
+     WHERE rank IS NOT NULL
+     ORDER BY recorded_at DESC
+     LIMIT 1`,
+    [],
+    2500
+  );
+  const newestRow = newestRs ? rowToObject<{ recorded_at: string }>(newestRs) : null;
+  if (!newestRow?.recorded_at) return [];
+
+  const latestMs = Date.parse(newestRow.recorded_at);
+  if (Number.isNaN(latestMs)) return [];
+
+  const seekResults = await Promise.all(
+    TRENDING_LOOKBACK_HOURS.map((hoursAgo) => {
+      const targetIso = new Date(latestMs - hoursAgo * HOUR).toISOString();
+      return executeWithTimeout(
+        `SELECT recorded_at
+         FROM site_history
+         WHERE recorded_at <= ? AND rank IS NOT NULL
+         ORDER BY recorded_at DESC
+         LIMIT 1`,
+        [targetIso],
+        2500
+      );
+    })
+  );
+
+  const distinctTimestamps = Array.from(
+    new Set(
+      [
+        newestRow.recorded_at,
+        ...seekResults.map((rs) => (rs ? rowToObject<{ recorded_at: string }>(rs)?.recorded_at : null)),
+      ].filter((ts): ts is string => typeof ts === 'string' && ts.length > 0)
+    )
+  ).slice(0, 8);
+
+  if (distinctTimestamps.length === 0) return [];
+
+  const placeholders = distinctTimestamps.map(() => '?').join(', ');
+  const rs = await executeWithTimeout(
+    `SELECT recorded_at, site_id, rank
+     FROM site_history
+     WHERE recorded_at IN (${placeholders}) AND rank IS NOT NULL`,
+    distinctTimestamps,
+    3000
+  );
+  if (!rs) return [];
+
+  const rows = rowsToObjects<{ recorded_at: string; site_id: string; rank: number }>(rs);
   return groupHistory(rows);
 }
 
@@ -289,40 +329,55 @@ export function buildDataset(
   };
 }
 
-export async function getTrendingData(): Promise<Record<Timeframe, TrendingDataset>> {
-  const empty = {
-    '24h': emptyDataset('24h', null, 0),
-    '7d': emptyDataset('7d', null, 0),
-    '30d': emptyDataset('30d', null, 0),
-  };
-  if (!isTursoConfigured()) return empty;
-
-  try {
-    const [history, weekly, sitesRs] = await Promise.all([
-      fetchHistory(),
-      fetchWeekly(),
-      executeWithTimeout('SELECT id, name, url, category, baseline, rate FROM sites', [], 2500),
-    ]);
-    const live = new Map<string, LiveSiteRow>();
-    if (sitesRs) {
-      for (const r of rowsToObjects<LiveSiteRow>(sitesRs)) live.set(r.id, r);
-    }
-
-    const current = history[history.length - 1] ?? weekly[weekly.length - 1];
-    if (!current) return empty;
-
-    const b24 = pickBaseline(history, current, DAY, 0.5);
-    const b7h = pickBaseline(history, current, 7 * DAY, 0.7);
-    const b7 = b7h ?? pickBaseline(weekly, current, 7 * DAY, 0.7);
-    const b30 = pickBaseline(weekly, current, 30 * DAY, 0.7);
-
-    return {
-      '24h': buildDataset('24h', current, b24, history, live),
-      '7d': buildDataset('7d', current, b7, b7h ? history : weekly, live),
-      '30d': buildDataset('30d', current, b30, weekly, live),
+const getCachedTrendingData = cachedQuery(
+  async function computeTrendingData(): Promise<Record<Timeframe, TrendingDataset>> {
+    const empty = {
+      '24h': emptyDataset('24h', null, 0),
+      '7d': emptyDataset('7d', null, 0),
+      '30d': emptyDataset('30d', null, 0),
     };
-  } catch (err) {
-    console.warn('[trending] failed to load rank history:', err);
-    return empty;
-  }
-}
+    if (!isTursoConfigured()) return empty;
+
+    try {
+      const [history, weekly, sites] = await Promise.all([
+        fetchHistory(),
+        fetchWeekly(),
+        getSites(),
+      ]);
+      const live = new Map<string, LiveSiteRow>();
+      for (const s of sites) {
+        live.set(s.id, {
+          id: s.id,
+          name: s.name,
+          url: s.url,
+          category: s.category,
+          baseline: s.baseline,
+          rate: s.rate,
+        });
+      }
+
+      const current = history[history.length - 1] ?? weekly[weekly.length - 1];
+      if (!current) return empty;
+
+      const b24 = pickBaseline(history, current, DAY, 0.5);
+      const b7h = pickBaseline(history, current, 7 * DAY, 0.7);
+      const b7 = b7h ?? pickBaseline(weekly, current, 7 * DAY, 0.7);
+      const b30 = pickBaseline(weekly, current, 30 * DAY, 0.7);
+
+      return {
+        '24h': buildDataset('24h', current, b24, history, live),
+        '7d': buildDataset('7d', current, b7, b7h ? history : weekly, live),
+        '30d': buildDataset('30d', current, b30, weekly, live),
+      };
+    } catch (err) {
+      console.warn('[trending] failed to load rank history:', err);
+      return empty;
+    }
+  },
+  ['pulse-trending-v1'],
+  { revalidate: 21600, tags: ['pulse-history', 'pulse-sites'] }
+);
+
+export const getTrendingData = cache(async function getTrendingData(): Promise<Record<Timeframe, TrendingDataset>> {
+  return getCachedTrendingData();
+});

@@ -30,6 +30,10 @@ function resolveExtensionlessUrl(baseUrl) {
 }
 
 export async function resolve(specifier, context, nextResolve) {
+  if (specifier === 'next/cache') {
+    return nextResolve('next/cache.js', context);
+  }
+
   if (specifier.startsWith('@/')) {
     const aliasBase = new URL(`./src/${specifier.slice(2)}`, REPO_ROOT_URL);
     if (KNOWN_EXT_RE.test(specifier)) {

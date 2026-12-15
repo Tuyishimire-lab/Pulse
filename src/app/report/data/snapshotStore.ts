@@ -1,3 +1,5 @@
+import { cachedQuery } from '../../../lib/cachedQuery';
+import { getAllCountryRankings } from '../../../lib/getCountrySites';
 import {
   executeWithTimeout,
   isTursoConfigured,
@@ -131,75 +133,79 @@ export async function fetchRecentSnapshots(limit = 8, timeoutMs = 2500): Promise
 }
 
 /**
- * Queries sovereign country rankings from country_rankings protected by timeout guard.
+ * Reads sovereign country rankings from cached `getAllCountryRankings()`.
  */
 export async function fetchSovereignCountryRankings(timeoutMs = 2500): Promise<CountryRankingRow[]> {
-  if (!isTursoConfigured()) return [];
-
+  void timeoutMs;
   try {
-    const rs = await executeWithTimeout(
-      'SELECT cf_code, site_ids, source, updated_at FROM country_rankings',
-      [],
-      timeoutMs
-    );
-    if (!rs) return [];
-    const rows = rowsToObjects<{
-      cf_code: string;
-      site_ids: unknown;
-      source: string;
-      updated_at: string;
-    }>(rs);
-    return rows.map((r) => ({
-      cf_code: r.cf_code,
-      site_ids: parseJsonField<string[]>(r.site_ids, []),
+    const rankings = await getAllCountryRankings();
+    return Array.from(rankings.values()).map((r) => ({
+      cf_code: r.cfCode,
+      site_ids: r.siteIds,
       source: r.source,
-      updated_at: r.updated_at,
+      updated_at: r.updatedAt,
     }));
   } catch {
     return [];
   }
 }
 
+const getCachedWebVitalsTelemetry = cachedQuery(
+  async function loadWebVitalsTelemetry(timeoutMs: number): Promise<SiteWebVitalsRow[]> {
+    if (!isTursoConfigured()) return [];
+
+    try {
+      const rs = await executeWithTimeout(
+        'SELECT site_id, lcp_p75, inp_p75, cls_p75, lcp_rating, inp_rating, cls_rating, cwv_grade, fetched_at FROM site_webvitals',
+        [],
+        timeoutMs
+      );
+      if (!rs) return [];
+      return rowsToObjects<SiteWebVitalsRow>(rs);
+    } catch {
+      return [];
+    }
+  },
+  ['pulse-report-webvitals-v1'],
+  { revalidate: 21600, tags: ['pulse-enrichment'] }
+);
+
 /**
- * Queries Core Web Vitals telemetry from site_webvitals protected by timeout guard.
+ * Queries Core Web Vitals telemetry from site_webvitals protected by timeout guard & 6h cache.
  */
 export async function fetchWebVitalsTelemetry(timeoutMs = 2500): Promise<SiteWebVitalsRow[]> {
-  if (!isTursoConfigured()) return [];
-
-  try {
-    const rs = await executeWithTimeout(
-      'SELECT site_id, lcp_p75, inp_p75, cls_p75, lcp_rating, inp_rating, cls_rating, cwv_grade, fetched_at FROM site_webvitals',
-      [],
-      timeoutMs
-    );
-    if (!rs) return [];
-    return rowsToObjects<SiteWebVitalsRow>(rs);
-  } catch {
-    return [];
-  }
+  return getCachedWebVitalsTelemetry(timeoutMs);
 }
 
+const getCachedWikiMindshareTelemetry = cachedQuery(
+  async function loadWikiMindshareTelemetry(timeoutMs: number): Promise<SiteWikiViewsRow[]> {
+    if (!isTursoConfigured()) return [];
+
+    try {
+      const rs = await executeWithTimeout(
+        'SELECT site_id, article_title, daily_views, monthly_avg, trend_pct, fetched_at FROM site_wiki_views',
+        [],
+        timeoutMs
+      );
+      if (!rs) return [];
+      const rows = rowsToObjects<SiteWikiViewsRow & { daily_views: unknown }>(rs);
+      return rows.map((r) => ({
+        ...r,
+        daily_views: parseJsonField<{ date: string; views: number }[]>(r.daily_views, []),
+      }));
+    } catch {
+      return [];
+    }
+  },
+  ['pulse-report-wiki-views-v1'],
+  { revalidate: 21600, tags: ['pulse-enrichment'] }
+);
+
 /**
- * Queries Wikipedia mindshare telemetry from site_wiki_views protected by timeout guard.
+ * Queries Wikipedia mindshare telemetry from site_wiki_views protected by timeout guard & 6h cache.
  */
 export async function fetchWikiMindshareTelemetry(timeoutMs = 2500): Promise<SiteWikiViewsRow[]> {
-  if (!isTursoConfigured()) return [];
-
-  try {
-    const rs = await executeWithTimeout(
-      'SELECT site_id, article_title, daily_views, monthly_avg, trend_pct, fetched_at FROM site_wiki_views',
-      [],
-      timeoutMs
-    );
-    if (!rs) return [];
-    const rows = rowsToObjects<SiteWikiViewsRow & { daily_views: unknown }>(rs);
-    return rows.map((r) => ({
-      ...r,
-      daily_views: parseJsonField<{ date: string; views: number }[]>(r.daily_views, []),
-    }));
-  } catch {
-    return [];
-  }
+  return getCachedWikiMindshareTelemetry(timeoutMs);
 }
 
 /** Fallback: generate slugs for current + 3 past weeks */

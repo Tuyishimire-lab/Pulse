@@ -6,17 +6,68 @@
 //  Tier 4  PTI Regional Profile - curated per-region 20-site lists, no Baidu/Yandex
 //  Tier 5  Smart-filtered global fallback - global top-20 minus region-irrelevant sites
 
+import { cache } from 'react';
 import type { SiteConfig } from '../app/data/sites';
 import { COUNTRIES } from '../app/top-sites/data/countries';
 import { getRegionalProfile, GLOBALLY_IRRELEVANT } from '../app/top-sites/data/regionalProfiles';
+import { cachedQuery } from './cachedQuery';
 import {
   executeWithTimeout,
   getTurso,
   isTursoConfigured,
   parseJsonField,
-  rowToObject,
   rowsToObjects,
 } from './turso';
+
+export interface CountryRankingCacheEntry {
+  cfCode: string;
+  siteIds: string[];
+  source: string;
+  updatedAt: string;
+}
+
+const getCachedCountryRankingsList = cachedQuery(
+  async function fetchAllCountryRankings(): Promise<CountryRankingCacheEntry[]> {
+    if (!isTursoConfigured()) return [];
+    try {
+      const rs = await executeWithTimeout(
+        'SELECT cf_code, site_ids, source, updated_at FROM country_rankings',
+        [],
+        3000
+      );
+      if (!rs) return [];
+      const rows = rowsToObjects<{
+        cf_code: string;
+        site_ids: unknown;
+        source: string;
+        updated_at: string;
+      }>(rs);
+      return rows
+        .filter((r) => typeof r.cf_code === 'string' && r.cf_code.trim().length > 0)
+        .map((r) => ({
+          cfCode: r.cf_code.trim().toUpperCase(),
+          siteIds: parseJsonField<string[]>(r.site_ids, []),
+          source: r.source ?? 'radar',
+          updatedAt: r.updated_at ?? '',
+        }));
+    } catch {
+      return [];
+    }
+  },
+  ['pulse-country-rankings-v1'],
+  { revalidate: 21600, tags: ['pulse-countries'] }
+);
+
+/**
+ * Returns all country rankings keyed by uppercase ISO alpha-2 country code.
+ * Backed by a 6-hour cross-request cache + per-request memoization (115 rows once every 6h).
+ */
+export const getAllCountryRankings = cache(async function getAllCountryRankings(): Promise<
+  Map<string, CountryRankingCacheEntry>
+> {
+  const entries = await getCachedCountryRankingsList();
+  return new Map(entries.map((entry) => [entry.cfCode, entry]));
+});
 
 const STALE_THRESHOLD_MS = 25 * 60 * 60 * 1000; // 25 hours
 
@@ -176,36 +227,26 @@ export async function resolveCountrySites(
   cfCode: string,
   allSites: SiteConfig[]
 ): Promise<CountrySitesResult> {
-  // ── Tier 2: Turso cache (written by daily cron) ────────────────────────
+  // ── Tier 2: Cached Turso country_rankings map (written daily by cron) ─────
   let cronLastRan: string | null = null;
+  const normalizedCode = cfCode.toUpperCase();
 
-  if (isTursoConfigured()) {
-    try {
-      const rs = await executeWithTimeout(
-        `SELECT site_ids, source, updated_at
-         FROM country_rankings
-         WHERE cf_code = ?
-         LIMIT 1`,
-        [cfCode.toUpperCase()],
-        3000
-      );
-
-      const data = rs ? rowToObject<{ site_ids: unknown; source: string; updated_at: string }>(rs) : null;
-      if (data) {
-        cronLastRan = data.updated_at;
-        const parsedIds = parseJsonField<string[]>(data.site_ids, []);
-        const age = Date.now() - new Date(data.updated_at).getTime();
-        if (age < STALE_THRESHOLD_MS && Array.isArray(parsedIds) && parsedIds.length >= 10) {
-          return {
-            siteIds: ensureTwentyCountrySites(parsedIds, cfCode, allSites),
-            source: 'turso-cache',
-            cronLastRan,
-          };
-        }
+  try {
+    const rankingsMap = await getAllCountryRankings();
+    const cachedEntry = rankingsMap.get(normalizedCode);
+    if (cachedEntry) {
+      cronLastRan = cachedEntry.updatedAt;
+      const age = Date.now() - new Date(cachedEntry.updatedAt).getTime();
+      if (age < STALE_THRESHOLD_MS && Array.isArray(cachedEntry.siteIds) && cachedEntry.siteIds.length >= 10) {
+        return {
+          siteIds: ensureTwentyCountrySites(cachedEntry.siteIds, cfCode, allSites),
+          source: 'turso-cache',
+          cronLastRan,
+        };
       }
-    } catch {
-      // Turso unavailable - continue
     }
+  } catch {
+    // Fallback to live lookup below
   }
 
   // ── Tier 3: Live Cloudflare Radar lookup (cron missed or data stale) ─────
@@ -267,49 +308,33 @@ const COUNTRY_FLAGS: Record<string, string> = {
 
 /**
  * Resolves all countries where `siteId` ranks in the Top 20.
- * Queries Turso `country_rankings` first (with 3000ms timeout) and falls back
- * to `pinnedSiteIds` and `getRegionalProfile` in `COUNTRIES` if Turso is unreachable.
+ * Reads from the cached `country_rankings` map in memory (zero per-site SQL JSON scans)
+ * and falls back to `pinnedSiteIds` and `getRegionalProfile` in `COUNTRIES`.
  */
 export async function getSiteCountryRankings(siteId: string): Promise<SiteCountryRank[]> {
   const results = new Map<string, SiteCountryRank>();
 
-  if (isTursoConfigured()) {
-    try {
-      const rs = await executeWithTimeout(
-        `SELECT cf_code, site_ids
-         FROM country_rankings
-         WHERE EXISTS (
-           SELECT 1 FROM json_each(country_rankings.site_ids) WHERE value = ?
-         )`,
-        [siteId],
-        3000
-      );
-
-      if (rs) {
-        const rows = rowsToObjects<{ cf_code: string; site_ids: unknown }>(rs);
-        for (const row of rows) {
-          const siteIds = parseJsonField<string[]>(row.site_ids, []);
-          const idx = siteIds.indexOf(siteId);
-          if (idx >= 0 && idx < 20) {
-            const countryMeta = COUNTRIES.find(
-              (c) => c.cfCode.toUpperCase() === row.cf_code.toUpperCase()
-            );
-            if (countryMeta) {
-              const code = countryMeta.cfCode.toUpperCase();
-              results.set(code, {
-                slug: countryMeta.slug,
-                name: countryMeta.name,
-                cfCode: code,
-                flag: countryMeta.flag || COUNTRY_FLAGS[code] || '🌐',
-                rank: idx + 1,
-              });
-            }
-          }
+  try {
+    const rankingsMap = await getAllCountryRankings();
+    for (const [code, row] of rankingsMap) {
+      const idx = row.siteIds.indexOf(siteId);
+      if (idx >= 0 && idx < 20) {
+        const countryMeta = COUNTRIES.find(
+          (c) => c.cfCode.toUpperCase() === code
+        );
+        if (countryMeta) {
+          results.set(code, {
+            slug: countryMeta.slug,
+            name: countryMeta.name,
+            cfCode: code,
+            flag: countryMeta.flag || COUNTRY_FLAGS[code] || '🌐',
+            rank: idx + 1,
+          });
         }
       }
-    } catch {
-      // Fallback to static evaluation below
     }
+  } catch {
+    // Fallback to static evaluation below
   }
 
   for (const country of COUNTRIES) {

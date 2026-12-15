@@ -29,7 +29,7 @@ const COUNTRY_NAMES: Record<string, string> = {
   AR: 'Argentina',
 };
 
-export async function getRadarStats(locationParam = 'global'): Promise<RadarStatsData> {
+export async function getRadarStats(locationParam = 'global', revalidateSeconds = 1800): Promise<RadarStatsData> {
   const rawLocation = locationParam || 'global';
   const location = rawLocation.toLowerCase() === 'global' ? 'global' : rawLocation.toUpperCase();
   const hasLocation = location !== 'global';
@@ -97,10 +97,10 @@ export async function getRadarStats(locationParam = 'global'): Promise<RadarStat
     };
 
     const [deviceRes, httpRes, locationsRes] = await Promise.allSettled([
-      fetch(endpoints.deviceType, { headers, next: { revalidate: 300 } }),
-      fetch(endpoints.httpVersion, { headers, next: { revalidate: 300 } }),
+      fetch(endpoints.deviceType, { headers, next: { revalidate: revalidateSeconds } }),
+      fetch(endpoints.httpVersion, { headers, next: { revalidate: revalidateSeconds } }),
       !hasLocation
-        ? fetch(endpoints.topLocations, { headers, next: { revalidate: 300 } })
+        ? fetch(endpoints.topLocations, { headers, next: { revalidate: revalidateSeconds } })
         : Promise.resolve(null),
     ]);
 

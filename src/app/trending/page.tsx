@@ -30,7 +30,7 @@ export const metadata: Metadata = {
   },
 };
 
-export const revalidate = 3600; // ISR: re-render at most once per hour
+export const revalidate = 21600; // ISR: re-render at most once every 6 hours
 
 export default async function TrendingPage() {
   const [datasets, attributionResult] = await Promise.all([

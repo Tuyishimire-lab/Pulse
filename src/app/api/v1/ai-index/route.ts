@@ -3,7 +3,7 @@ import { getAiPolicyIndex } from '../../../../lib/getAiPolicyIndex';
 import { normalizeBotStatus } from '../../../../lib/aiPolicyMetrics';
 import { apiV1Json, apiV1Options } from '../../../../lib/apiV1';
 
-export const revalidate = 3600;
+export const revalidate = 21600;
 
 export function OPTIONS() {
   return apiV1Options();
@@ -50,7 +50,8 @@ export async function GET(req: NextRequest) {
       limit,
       offset,
       returned: paged.length,
-    }
+    },
+    21600
   );
 }
 

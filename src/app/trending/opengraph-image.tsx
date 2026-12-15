@@ -2,7 +2,7 @@ import { ImageResponse } from 'next/og';
 import { getTrendingData } from '../../lib/getTrendingData';
 import { CURRENT_YEAR } from '../../lib/currentYear';
 
-export const revalidate = 3600;
+export const revalidate = 21600;
 export const alt = `Trending Websites - Biggest Rank Movers (${CURRENT_YEAR}) | Pulse`;
 export const size = {
   width: 1200,

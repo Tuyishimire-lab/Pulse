@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAiPolicyIndex } from '../../../lib/getAiPolicyIndex';
 
-export const revalidate = 3600;
+export const revalidate = 21600;
 
 export async function GET() {
   const data = await getAiPolicyIndex();
@@ -15,7 +15,7 @@ export async function GET() {
     },
     {
       headers: {
-        'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=7200',
+        'Cache-Control': 'public, s-maxage=21600, stale-while-revalidate=43200',
       },
     }
   );
