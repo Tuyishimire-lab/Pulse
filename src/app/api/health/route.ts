@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { cronAuthError } from '../../../lib/auth';
 import { cachedQuery } from '../../../lib/cachedQuery';
 import { executeWithTimeout, isTursoConfigured, rowToObject } from '../../../lib/turso';
 import { checkRateLimit } from '../../../lib/rateLimit';
@@ -9,7 +10,7 @@ import { getPipelineHealthSummary } from '../../../lib/pipelineHealth';
  *
  * Returns the last successful cron run timestamp so external uptime monitors
  * (e.g. BetterUptime, UptimeRobot) can alert when data goes stale.
- * Pass `?full=1` to include the cached 8-pipeline diagnostic breakdown.
+ * Pass `?full=1` with `Authorization: Bearer <CRON_SECRET>` to inspect the internal 8-pipeline diagnostic breakdown.
  */
 
 export const revalidate = 300;
@@ -78,6 +79,12 @@ export async function GET(req: Request) {
   const rateLimitResponse = checkRateLimit(req, 10);
   if (rateLimitResponse) return rateLimitResponse;
 
+  const includeFull = new URL(req.url).searchParams.get('full') === '1';
+  if (includeFull) {
+    const authErr = cronAuthError(req);
+    if (authErr) return authErr;
+  }
+
   if (!isTursoConfigured()) {
     return NextResponse.json(
       { ok: false, degraded: true, message: 'Database not configured' },
@@ -98,10 +105,9 @@ export async function GET(req: Request) {
     const ageSeconds = Math.floor((Date.now() - completedAt.getTime()) / 1000);
     const degraded = ageSeconds > CRON_INTERVAL_SECONDS * DEGRADED_MULTIPLIER;
 
-    const includeFull = new URL(req.url).searchParams.get('full') === '1';
     const pipelineHealth = includeFull
       ? await getPipelineHealthSummary().catch(() => null)
-      : null;
+      : undefined;
 
     return NextResponse.json(
       {
@@ -115,11 +121,13 @@ export async function GET(req: Request) {
         message: degraded
           ? `Data frozen - last sync was ${Math.round(ageSeconds / 3600)}h ago`
           : 'Sync healthy',
-        pipelineHealth,
+        ...(includeFull ? { pipelineHealth } : {}),
       },
       {
         headers: {
-          'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
+          'Cache-Control': includeFull
+            ? 'private, no-store'
+            : 'public, s-maxage=300, stale-while-revalidate=600',
         },
       }
     );
