@@ -1,5 +1,5 @@
 {
-  "anchorDate": "2026-12-01",
+  "anchorDate": "2027-01-01",
   "categories": [
     {
       "id": "all",
@@ -161,6 +161,16 @@
       ]
     },
     {
+      "id": "yandex",
+      "name": "Yandex",
+      "url": "https://yandex.com",
+      "category": "search",
+      "baselineRaw": 2875000000,
+      "logo": "Yd",
+      "color": "#ffcc00",
+      "glow": "rgba(136, 136, 136, 0.15)"
+    },
+    {
       "id": "reddit",
       "name": "Reddit",
       "url": "https://reddit.com",
@@ -185,16 +195,6 @@
       "glow": "rgba(136, 136, 136, 0.15)"
     },
     {
-      "id": "yandex",
-      "name": "Yandex",
-      "url": "https://yandex.com",
-      "category": "search",
-      "baselineRaw": 2500000000,
-      "logo": "Yd",
-      "color": "#ffcc00",
-      "glow": "rgba(136, 136, 136, 0.15)"
-    },
-    {
       "id": "yahoo",
       "name": "Yahoo",
       "url": "https://yahoo.com",
@@ -209,7 +209,7 @@
       "name": "Netflix",
       "url": "https://netflix.com",
       "category": "entertainment",
-      "baselineRaw": 2257626720,
+      "baselineRaw": 2409073632,
       "logo": "N",
       "color": "#e50914",
       "glow": "rgba(136, 136, 136, 0.15)"
@@ -259,19 +259,9 @@
       "name": "Bing",
       "url": "https://bing.com",
       "category": "search",
-      "baselineRaw": 1530000000,
+      "baselineRaw": 1434317802,
       "logo": "Bi",
       "color": "#008373",
-      "glow": "rgba(136, 136, 136, 0.15)"
-    },
-    {
-      "id": "office",
-      "name": "Office 365",
-      "url": "https://office.com",
-      "category": "dev",
-      "baselineRaw": 1481868226,
-      "logo": "O3",
-      "color": "#eb3c00",
       "glow": "rgba(136, 136, 136, 0.15)"
     },
     {
@@ -282,6 +272,16 @@
       "baselineRaw": 1265000000,
       "logo": "Wt",
       "color": "#002f6c",
+      "glow": "rgba(136, 136, 136, 0.15)"
+    },
+    {
+      "id": "office",
+      "name": "Office 365",
+      "url": "https://office.com",
+      "category": "dev",
+      "baselineRaw": 1259587992,
+      "logo": "O3",
+      "color": "#eb3c00",
       "glow": "rgba(136, 136, 136, 0.15)"
     },
     {
@@ -328,16 +328,6 @@
       "glow": "rgba(136, 136, 136, 0.15)"
     },
     {
-      "id": "zoom",
-      "name": "Zoom",
-      "url": "https://zoom.com",
-      "category": "dev",
-      "baselineRaw": 920000000,
-      "logo": "Z",
-      "color": "#2d8cff",
-      "glow": "rgba(136, 136, 136, 0.15)"
-    },
-    {
       "id": "ebay",
       "name": "eBay",
       "url": "https://ebay.com",
@@ -368,11 +358,35 @@
       "glow": "rgba(136, 136, 136, 0.15)"
     },
     {
+      "id": "zoom",
+      "name": "Zoom",
+      "url": "https://zoom.com",
+      "category": "dev",
+      "baselineRaw": 858790317,
+      "logo": "Z",
+      "color": "#2d8cff",
+      "glow": "rgba(136, 136, 136, 0.15)"
+    },
+    {
+      "id": "mercadolibre",
+      "name": "Mercado Libre",
+      "url": "https://mercadolibre.com",
+      "category": "ecommerce",
+      "baselineRaw": 800297678,
+      "logo": "ML",
+      "color": "#ffe600",
+      "glow": "rgba(255, 230, 0, 0.2)",
+      "asn": [
+        61468,
+        16509
+      ]
+    },
+    {
       "id": "duckduckgo",
       "name": "DuckDuckGo",
       "url": "https://duckduckgo.com",
       "category": "search",
-      "baselineRaw": 850000000,
+      "baselineRaw": 777729399,
       "logo": "DD",
       "color": "#de5833",
       "glow": "rgba(136, 136, 136, 0.15)"
@@ -385,40 +399,6 @@
       "baselineRaw": 750000000,
       "logo": "Q",
       "color": "#b92b27",
-      "glow": "rgba(136, 136, 136, 0.15)"
-    },
-    {
-      "id": "mercadolibre",
-      "name": "Mercado Libre",
-      "url": "https://mercadolibre.com",
-      "category": "ecommerce",
-      "baselineRaw": 736000000,
-      "logo": "ML",
-      "color": "#ffe600",
-      "glow": "rgba(255, 230, 0, 0.2)",
-      "asn": [
-        61468,
-        16509
-      ]
-    },
-    {
-      "id": "aliexpress",
-      "name": "AliExpress",
-      "url": "https://aliexpress.com",
-      "category": "ecommerce",
-      "baselineRaw": 680000000,
-      "logo": "AE",
-      "color": "#ff4747",
-      "glow": "rgba(136, 136, 136, 0.15)"
-    },
-    {
-      "id": "nytimes",
-      "name": "NY Times",
-      "url": "https://nytimes.com",
-      "category": "news",
-      "baselineRaw": 650000000,
-      "logo": "NY",
-      "color": "#555555",
       "glow": "rgba(136, 136, 136, 0.15)"
     },
     {
@@ -436,13 +416,23 @@
       ]
     },
     {
-      "id": "canva",
-      "name": "Canva",
-      "url": "https://canva.com",
-      "category": "dev",
-      "baselineRaw": 614690021,
-      "logo": "Cv",
-      "color": "#00c4cc",
+      "id": "aliexpress",
+      "name": "AliExpress",
+      "url": "https://aliexpress.com",
+      "category": "ecommerce",
+      "baselineRaw": 614400503,
+      "logo": "AE",
+      "color": "#ff4747",
+      "glow": "rgba(136, 136, 136, 0.15)"
+    },
+    {
+      "id": "nytimes",
+      "name": "NY Times",
+      "url": "https://nytimes.com",
+      "category": "news",
+      "baselineRaw": 610654142,
+      "logo": "NY",
+      "color": "#555555",
       "glow": "rgba(136, 136, 136, 0.15)"
     },
     {
@@ -456,16 +446,6 @@
       "glow": "rgba(136, 136, 136, 0.15)"
     },
     {
-      "id": "bbc",
-      "name": "BBC",
-      "url": "https://bbc.com",
-      "category": "news",
-      "baselineRaw": 580000000,
-      "logo": "BB",
-      "color": "#ae251f",
-      "glow": "rgba(136, 136, 136, 0.15)"
-    },
-    {
       "id": "discord",
       "name": "Discord",
       "url": "https://discord.com",
@@ -473,6 +453,26 @@
       "baselineRaw": 580000000,
       "logo": "Dc",
       "color": "#5865f2",
+      "glow": "rgba(136, 136, 136, 0.15)"
+    },
+    {
+      "id": "canva",
+      "name": "Canva",
+      "url": "https://canva.com",
+      "category": "dev",
+      "baselineRaw": 577034352,
+      "logo": "Cv",
+      "color": "#00c4cc",
+      "glow": "rgba(136, 136, 136, 0.15)"
+    },
+    {
+      "id": "bbc",
+      "name": "BBC",
+      "url": "https://bbc.com",
+      "category": "news",
+      "baselineRaw": 550244507,
+      "logo": "BB",
+      "color": "#ae251f",
       "glow": "rgba(136, 136, 136, 0.15)"
     },
     {
@@ -661,6 +661,19 @@
       ]
     },
     {
+      "id": "grok",
+      "name": "Grok",
+      "url": "https://grok.com",
+      "category": "ai",
+      "baselineRaw": 409975000,
+      "logo": "Gk",
+      "color": "#ffffff",
+      "glow": "rgba(255, 255, 255, 0.15)",
+      "asn": [
+        13335
+      ]
+    },
+    {
       "id": "naver",
       "name": "Naver",
       "url": "https://naver.com",
@@ -678,16 +691,6 @@
       "baselineRaw": 390000000,
       "logo": "Bl",
       "color": "#00a1d6",
-      "glow": "rgba(136, 136, 136, 0.15)"
-    },
-    {
-      "id": "stackoverflow",
-      "name": "Stack Overflow",
-      "url": "https://stackoverflow.com",
-      "category": "dev",
-      "baselineRaw": 390000000,
-      "logo": "SO",
-      "color": "#f48024",
       "glow": "rgba(136, 136, 136, 0.15)"
     },
     {
@@ -711,6 +714,16 @@
       "glow": "rgba(136, 136, 136, 0.15)"
     },
     {
+      "id": "stackoverflow",
+      "name": "Stack Overflow",
+      "url": "https://stackoverflow.com",
+      "category": "dev",
+      "baselineRaw": 368069058,
+      "logo": "SO",
+      "color": "#f48024",
+      "glow": "rgba(136, 136, 136, 0.15)"
+    },
+    {
       "id": "foxnews",
       "name": "Fox News",
       "url": "https://foxnews.com",
@@ -721,32 +734,6 @@
       "glow": "rgba(0, 51, 102, 0.2)",
       "asn": [
         20940
-      ]
-    },
-    {
-      "id": "brave",
-      "name": "Brave Search",
-      "url": "https://search.brave.com",
-      "category": "search",
-      "baselineRaw": 356500000,
-      "logo": "Br",
-      "color": "#fb542b",
-      "glow": "rgba(251, 84, 43, 0.2)",
-      "asn": [
-        13335
-      ]
-    },
-    {
-      "id": "grok",
-      "name": "Grok",
-      "url": "https://grok.com",
-      "category": "ai",
-      "baselineRaw": 356500000,
-      "logo": "Gk",
-      "color": "#ffffff",
-      "glow": "rgba(255, 255, 255, 0.15)",
-      "asn": [
-        13335
       ]
     },
     {
@@ -830,6 +817,19 @@
       ]
     },
     {
+      "id": "cnbc",
+      "name": "CNBC",
+      "url": "https://cnbc.com",
+      "category": "news",
+      "baselineRaw": 316250000,
+      "logo": "CB",
+      "color": "#005594",
+      "glow": "rgba(0, 85, 148, 0.2)",
+      "asn": [
+        20940
+      ]
+    },
+    {
       "id": "chase",
       "name": "Chase",
       "url": "https://chase.com",
@@ -843,16 +843,6 @@
       ]
     },
     {
-      "id": "adobe",
-      "name": "Adobe",
-      "url": "https://adobe.com",
-      "category": "dev",
-      "baselineRaw": 310000000,
-      "logo": "Ad",
-      "color": "#ff0000",
-      "glow": "rgba(136, 136, 136, 0.15)"
-    },
-    {
       "id": "steam",
       "name": "Steam",
       "url": "https://store.steampowered.com",
@@ -861,6 +851,19 @@
       "logo": "St",
       "color": "#171a21",
       "glow": "rgba(136, 136, 136, 0.15)"
+    },
+    {
+      "id": "brave",
+      "name": "Brave Search",
+      "url": "https://search.brave.com",
+      "category": "search",
+      "baselineRaw": 303025000,
+      "logo": "Br",
+      "color": "#fb542b",
+      "glow": "rgba(251, 84, 43, 0.2)",
+      "asn": [
+        13335
+      ]
     },
     {
       "id": "globo",
@@ -873,40 +876,26 @@
       "glow": "rgba(136, 136, 136, 0.15)"
     },
     {
-      "id": "shein",
-      "name": "Shein",
-      "url": "https://shein.com",
-      "category": "ecommerce",
-      "baselineRaw": 290000000,
-      "logo": "Sh",
-      "color": "#ffffff",
-      "glow": "rgba(255, 255, 255, 0.15)",
-      "asn": [
-        13335,
-        16509
-      ]
-    },
-    {
-      "id": "mailru",
-      "name": "Mail.ru",
-      "url": "https://mail.ru",
-      "category": "news",
-      "baselineRaw": 280500000,
-      "logo": "Mr",
-      "color": "#005eff",
+      "id": "adobe",
+      "name": "Adobe",
+      "url": "https://adobe.com",
+      "category": "dev",
+      "baselineRaw": 293286019,
+      "logo": "Ad",
+      "color": "#ff0000",
       "glow": "rgba(136, 136, 136, 0.15)"
     },
     {
-      "id": "cnbc",
-      "name": "CNBC",
-      "url": "https://cnbc.com",
-      "category": "news",
-      "baselineRaw": 275000000,
-      "logo": "CB",
-      "color": "#005594",
-      "glow": "rgba(0, 85, 148, 0.2)",
+      "id": "chess",
+      "name": "Chess.com",
+      "url": "https://chess.com",
+      "category": "entertainment",
+      "baselineRaw": 274768766,
+      "logo": "Ch",
+      "color": "#81b64c",
+      "glow": "rgba(129, 182, 76, 0.2)",
       "asn": [
-        20940
+        13335
       ]
     },
     {
@@ -949,17 +938,28 @@
       ]
     },
     {
-      "id": "chess",
-      "name": "Chess.com",
-      "url": "https://chess.com",
-      "category": "entertainment",
-      "baselineRaw": 250000000,
-      "logo": "Ch",
-      "color": "#81b64c",
-      "glow": "rgba(129, 182, 76, 0.2)",
+      "id": "shein",
+      "name": "Shein",
+      "url": "https://shein.com",
+      "category": "ecommerce",
+      "baselineRaw": 251385374,
+      "logo": "Sh",
+      "color": "#ffffff",
+      "glow": "rgba(255, 255, 255, 0.15)",
       "asn": [
-        13335
+        13335,
+        16509
       ]
+    },
+    {
+      "id": "huggingface",
+      "name": "Hugging Face",
+      "url": "https://huggingface.co",
+      "category": "ai",
+      "baselineRaw": 246550359,
+      "logo": "HF",
+      "color": "#ffc72c",
+      "glow": "rgba(136, 136, 136, 0.15)"
     },
     {
       "id": "costco",
@@ -986,6 +986,16 @@
       "asn": [
         2635
       ]
+    },
+    {
+      "id": "mailru",
+      "name": "Mail.ru",
+      "url": "https://mail.ru",
+      "category": "news",
+      "baselineRaw": 238425000,
+      "logo": "Mr",
+      "color": "#005eff",
+      "glow": "rgba(136, 136, 136, 0.15)"
     },
     {
       "id": "espn",
@@ -1024,16 +1034,6 @@
       ]
     },
     {
-      "id": "huggingface",
-      "name": "Hugging Face",
-      "url": "https://huggingface.co",
-      "category": "ai",
-      "baselineRaw": 227870060,
-      "logo": "HF",
-      "color": "#ffc72c",
-      "glow": "rgba(136, 136, 136, 0.15)"
-    },
-    {
       "id": "characterai",
       "name": "Character.ai",
       "url": "https://character.ai",
@@ -1064,16 +1064,6 @@
       "baselineRaw": 218031883,
       "logo": "DM",
       "color": "#00356b",
-      "glow": "rgba(136, 136, 136, 0.15)"
-    },
-    {
-      "id": "salesforce",
-      "name": "Salesforce",
-      "url": "https://salesforce.com",
-      "category": "dev",
-      "baselineRaw": 215650009,
-      "logo": "Sf",
-      "color": "#00a1e0",
       "glow": "rgba(136, 136, 136, 0.15)"
     },
     {
@@ -1116,6 +1106,16 @@
       ]
     },
     {
+      "id": "salesforce",
+      "name": "Salesforce",
+      "url": "https://salesforce.com",
+      "category": "dev",
+      "baselineRaw": 204320088,
+      "logo": "Sf",
+      "color": "#00a1e0",
+      "glow": "rgba(136, 136, 136, 0.15)"
+    },
+    {
       "id": "slack",
       "name": "Slack",
       "url": "https://slack.com",
@@ -1126,14 +1126,27 @@
       "glow": "rgba(136, 136, 136, 0.15)"
     },
     {
-      "id": "binance",
-      "name": "Binance",
-      "url": "https://binance.com",
+      "id": "investing",
+      "name": "Investing.com",
+      "url": "https://investing.com",
       "category": "finance",
-      "baselineRaw": 184000000,
-      "logo": "Bn",
-      "color": "#f3ba2f",
+      "baselineRaw": 186300000,
+      "logo": "Iv",
+      "color": "#1b4f72",
       "glow": "rgba(136, 136, 136, 0.15)"
+    },
+    {
+      "id": "fidelity",
+      "name": "Fidelity",
+      "url": "https://fidelity.com",
+      "category": "finance",
+      "baselineRaw": 185725000,
+      "logo": "Fd",
+      "color": "#368727",
+      "glow": "rgba(54, 135, 39, 0.2)",
+      "asn": [
+        20940
+      ]
     },
     {
       "id": "medium",
@@ -1218,13 +1231,13 @@
       ]
     },
     {
-      "id": "coinbase",
-      "name": "Coinbase",
-      "url": "https://coinbase.com",
+      "id": "binance",
+      "name": "Binance",
+      "url": "https://binance.com",
       "category": "finance",
-      "baselineRaw": 166750000,
-      "logo": "Cb",
-      "color": "#0052ff",
+      "baselineRaw": 166223165,
+      "logo": "Bn",
+      "color": "#f3ba2f",
       "glow": "rgba(136, 136, 136, 0.15)"
     },
     {
@@ -1251,40 +1264,14 @@
       "glow": "rgba(83, 252, 24, 0.2)"
     },
     {
-      "id": "investing",
-      "name": "Investing.com",
-      "url": "https://investing.com",
-      "category": "finance",
-      "baselineRaw": 162000000,
-      "logo": "Iv",
-      "color": "#1b4f72",
+      "id": "claude",
+      "name": "Claude.ai",
+      "url": "https://claude.ai",
+      "category": "ai",
+      "baselineRaw": 155250000,
+      "logo": "Cl",
+      "color": "#d97706",
       "glow": "rgba(136, 136, 136, 0.15)"
-    },
-    {
-      "id": "fidelity",
-      "name": "Fidelity",
-      "url": "https://fidelity.com",
-      "category": "finance",
-      "baselineRaw": 161500000,
-      "logo": "Fd",
-      "color": "#368727",
-      "glow": "rgba(54, 135, 39, 0.2)",
-      "asn": [
-        20940
-      ]
-    },
-    {
-      "id": "schwab",
-      "name": "Charles Schwab",
-      "url": "https://schwab.com",
-      "category": "finance",
-      "baselineRaw": 161365123,
-      "logo": "CS",
-      "color": "#00a0df",
-      "glow": "rgba(0, 160, 223, 0.2)",
-      "asn": [
-        20940
-      ]
     },
     {
       "id": "airbnb",
@@ -1315,6 +1302,19 @@
       "logo": "Fg",
       "color": "#f24e1e",
       "glow": "rgba(136, 136, 136, 0.15)"
+    },
+    {
+      "id": "schwab",
+      "name": "Charles Schwab",
+      "url": "https://schwab.com",
+      "category": "finance",
+      "baselineRaw": 151728851,
+      "logo": "CS",
+      "color": "#00a0df",
+      "glow": "rgba(0, 160, 223, 0.2)",
+      "asn": [
+        20940
+      ]
     },
     {
       "id": "bloomberg",
@@ -1350,31 +1350,14 @@
       ]
     },
     {
-      "id": "godaddy",
-      "name": "GoDaddy",
-      "url": "https://godaddy.com",
-      "category": "dev",
-      "baselineRaw": 140250000,
-      "logo": "GD",
-      "color": "#1bdbdb",
-      "glow": "rgba(27, 219, 219, 0.2)",
-      "asn": [
-        26496,
-        16509
-      ]
-    },
-    {
-      "id": "nextdoor",
-      "name": "Nextdoor",
-      "url": "https://nextdoor.com",
-      "category": "social",
-      "baselineRaw": 140075367,
-      "logo": "Nd",
-      "color": "#8ed500",
-      "glow": "rgba(142, 213, 0, 0.2)",
-      "asn": [
-        16509
-      ]
+      "id": "coinbase",
+      "name": "Coinbase",
+      "url": "https://coinbase.com",
+      "category": "finance",
+      "baselineRaw": 141737500,
+      "logo": "Cb",
+      "color": "#0052ff",
+      "glow": "rgba(136, 136, 136, 0.15)"
     },
     {
       "id": "crunchyroll",
@@ -1385,6 +1368,19 @@
       "logo": "Cr",
       "color": "#f47521",
       "glow": "rgba(244, 117, 33, 0.2)",
+      "asn": [
+        13335
+      ]
+    },
+    {
+      "id": "coinmarketcap",
+      "name": "CoinMarketCap",
+      "url": "https://coinmarketcap.com",
+      "category": "finance",
+      "baselineRaw": 138000000,
+      "logo": "CM",
+      "color": "#3861fb",
+      "glow": "rgba(56, 97, 251, 0.2)",
       "asn": [
         13335
       ]
@@ -1403,29 +1399,6 @@
       ]
     },
     {
-      "id": "claude",
-      "name": "Claude.ai",
-      "url": "https://claude.ai",
-      "category": "ai",
-      "baselineRaw": 135000000,
-      "logo": "Cl",
-      "color": "#d97706",
-      "glow": "rgba(136, 136, 136, 0.15)"
-    },
-    {
-      "id": "squarespace",
-      "name": "Squarespace",
-      "url": "https://squarespace.com",
-      "category": "dev",
-      "baselineRaw": 132231651,
-      "logo": "Sq",
-      "color": "#ffffff",
-      "glow": "rgba(255, 255, 255, 0.15)",
-      "asn": [
-        53831
-      ]
-    },
-    {
       "id": "shopify",
       "name": "Shopify",
       "url": "https://shopify.com",
@@ -1436,16 +1409,29 @@
       "glow": "rgba(136, 136, 136, 0.15)"
     },
     {
-      "id": "epicgames",
-      "name": "Epic Games",
-      "url": "https://epicgames.com",
-      "category": "entertainment",
-      "baselineRaw": 126500000,
-      "logo": "EG",
-      "color": "#ffffff",
-      "glow": "rgba(255, 255, 255, 0.15)",
+      "id": "godaddy",
+      "name": "GoDaddy",
+      "url": "https://godaddy.com",
+      "category": "dev",
+      "baselineRaw": 131195839,
+      "logo": "GD",
+      "color": "#1bdbdb",
+      "glow": "rgba(27, 219, 219, 0.2)",
       "asn": [
-        13335,
+        26496,
+        16509
+      ]
+    },
+    {
+      "id": "nextdoor",
+      "name": "Nextdoor",
+      "url": "https://nextdoor.com",
+      "category": "social",
+      "baselineRaw": 130600618,
+      "logo": "Nd",
+      "color": "#8ed500",
+      "glow": "rgba(142, 213, 0, 0.2)",
+      "asn": [
         16509
       ]
     },
@@ -1460,40 +1446,40 @@
       "glow": "rgba(136, 136, 136, 0.15)"
     },
     {
+      "id": "max",
+      "name": "Max",
+      "url": "https://max.com",
+      "category": "entertainment",
+      "baselineRaw": 124315000,
+      "logo": "Mx",
+      "color": "#002be7",
+      "glow": "rgba(136, 136, 136, 0.15)"
+    },
+    {
+      "id": "squarespace",
+      "name": "Squarespace",
+      "url": "https://squarespace.com",
+      "category": "dev",
+      "baselineRaw": 121584812,
+      "logo": "Sq",
+      "color": "#ffffff",
+      "glow": "rgba(255, 255, 255, 0.15)",
+      "asn": [
+        53831
+      ]
+    },
+    {
       "id": "wayfair",
       "name": "Wayfair",
       "url": "https://wayfair.com",
       "category": "ecommerce",
-      "baselineRaw": 125000000,
+      "baselineRaw": 115661719,
       "logo": "Wf",
       "color": "#7f187f",
       "glow": "rgba(127, 24, 127, 0.2)",
       "asn": [
         15169,
         20940
-      ]
-    },
-    {
-      "id": "wikihow",
-      "name": "wikiHow",
-      "url": "https://wikihow.com",
-      "category": "reference",
-      "baselineRaw": 122000000,
-      "logo": "WH",
-      "color": "#93b546",
-      "glow": "rgba(136, 136, 136, 0.15)"
-    },
-    {
-      "id": "coinmarketcap",
-      "name": "CoinMarketCap",
-      "url": "https://coinmarketcap.com",
-      "category": "finance",
-      "baselineRaw": 120000000,
-      "logo": "CM",
-      "color": "#3861fb",
-      "glow": "rgba(56, 97, 251, 0.2)",
-      "asn": [
-        13335
       ]
     },
     {
@@ -1528,6 +1514,30 @@
       "logo": "Px",
       "color": "#22b8cd",
       "glow": "rgba(34, 184, 205, 0.2)"
+    },
+    {
+      "id": "wikihow",
+      "name": "wikiHow",
+      "url": "https://wikihow.com",
+      "category": "reference",
+      "baselineRaw": 114392912,
+      "logo": "WH",
+      "color": "#93b546",
+      "glow": "rgba(136, 136, 136, 0.15)"
+    },
+    {
+      "id": "epicgames",
+      "name": "Epic Games",
+      "url": "https://epicgames.com",
+      "category": "entertainment",
+      "baselineRaw": 113969874,
+      "logo": "EG",
+      "color": "#ffffff",
+      "glow": "rgba(255, 255, 255, 0.15)",
+      "asn": [
+        13335,
+        16509
+      ]
     },
     {
       "id": "ikea",
@@ -1568,16 +1578,6 @@
       "logo": "Sb",
       "color": "#ff6719",
       "glow": "rgba(255, 103, 25, 0.2)"
-    },
-    {
-      "id": "max",
-      "name": "Max",
-      "url": "https://max.com",
-      "category": "entertainment",
-      "baselineRaw": 108100000,
-      "logo": "Mx",
-      "color": "#002be7",
-      "glow": "rgba(136, 136, 136, 0.15)"
     },
     {
       "id": "bestbuy",
@@ -1640,19 +1640,6 @@
       "glow": "rgba(136, 136, 136, 0.15)"
     },
     {
-      "id": "coingecko",
-      "name": "CoinGecko",
-      "url": "https://coingecko.com",
-      "category": "finance",
-      "baselineRaw": 95000000,
-      "logo": "CG",
-      "color": "#8bc53f",
-      "glow": "rgba(139, 197, 63, 0.2)",
-      "asn": [
-        13335
-      ]
-    },
-    {
       "id": "arxiv",
       "name": "arXiv",
       "url": "https://arxiv.org",
@@ -1697,6 +1684,19 @@
       "glow": "rgba(136, 136, 136, 0.15)"
     },
     {
+      "id": "coingecko",
+      "name": "CoinGecko",
+      "url": "https://coingecko.com",
+      "category": "finance",
+      "baselineRaw": 87910734,
+      "logo": "CG",
+      "color": "#8bc53f",
+      "glow": "rgba(139, 197, 63, 0.2)",
+      "asn": [
+        13335
+      ]
+    },
+    {
       "id": "instacart",
       "name": "Instacart",
       "url": "https://instacart.com",
@@ -1730,16 +1730,6 @@
       "baselineRaw": 84000000,
       "logo": "Rt",
       "color": "#ff8000",
-      "glow": "rgba(136, 136, 136, 0.15)"
-    },
-    {
-      "id": "forbes",
-      "name": "Forbes",
-      "url": "https://forbes.com",
-      "category": "news",
-      "baselineRaw": 82000000,
-      "logo": "Fb",
-      "color": "#00507d",
       "glow": "rgba(136, 136, 136, 0.15)"
     },
     {
@@ -1786,6 +1776,16 @@
       "glow": "rgba(136, 136, 136, 0.15)"
     },
     {
+      "id": "forbes",
+      "name": "Forbes",
+      "url": "https://forbes.com",
+      "category": "news",
+      "baselineRaw": 77742901,
+      "logo": "Fb",
+      "color": "#00507d",
+      "glow": "rgba(136, 136, 136, 0.15)"
+    },
+    {
       "id": "itchio",
       "name": "itch.io",
       "url": "https://itch.io",
@@ -1819,20 +1819,6 @@
       "glow": "rgba(255, 179, 199, 0.2)",
       "asn": [
         16509
-      ]
-    },
-    {
-      "id": "namecheap",
-      "name": "Namecheap",
-      "url": "https://namecheap.com",
-      "category": "dev",
-      "baselineRaw": 73446565,
-      "logo": "Nc",
-      "color": "#de3723",
-      "glow": "rgba(222, 55, 35, 0.2)",
-      "asn": [
-        22612,
-        13335
       ]
     },
     {
@@ -1890,6 +1876,20 @@
       "glow": "rgba(136, 136, 136, 0.15)"
     },
     {
+      "id": "namecheap",
+      "name": "Namecheap",
+      "url": "https://namecheap.com",
+      "category": "dev",
+      "baselineRaw": 66469521,
+      "logo": "Nc",
+      "color": "#de3723",
+      "glow": "rgba(222, 55, 35, 0.2)",
+      "asn": [
+        22612,
+        13335
+      ]
+    },
+    {
       "id": "poe",
       "name": "Poe",
       "url": "https://poe.com",
@@ -1936,14 +1936,24 @@
       ]
     },
     {
-      "id": "civitai",
-      "name": "Civitai",
-      "url": "https://civitai.com",
+      "id": "suno",
+      "name": "Suno",
+      "url": "https://suno.com",
       "category": "ai",
-      "baselineRaw": 59800000,
-      "logo": "Cv",
-      "color": "#2563eb",
-      "glow": "rgba(37, 99, 235, 0.2)",
+      "baselineRaw": 58608917,
+      "logo": "Su",
+      "color": "#ff3366",
+      "glow": "rgba(255, 51, 102, 0.2)"
+    },
+    {
+      "id": "kling",
+      "name": "Kling AI",
+      "url": "https://klingai.com",
+      "category": "ai",
+      "baselineRaw": 58435646,
+      "logo": "Kl",
+      "color": "#06b6d4",
+      "glow": "rgba(6, 182, 212, 0.2)",
       "asn": [
         13335
       ]
@@ -2009,16 +2019,6 @@
       "glow": "rgba(0, 240, 255, 0.2)"
     },
     {
-      "id": "suno",
-      "name": "Suno",
-      "url": "https://suno.com",
-      "category": "ai",
-      "baselineRaw": 55000000,
-      "logo": "Su",
-      "color": "#ff3366",
-      "glow": "rgba(255, 51, 102, 0.2)"
-    },
-    {
       "id": "wise",
       "name": "Wise",
       "url": "https://wise.com",
@@ -2045,27 +2045,27 @@
       ]
     },
     {
-      "id": "kling",
-      "name": "Kling AI",
-      "url": "https://klingai.com",
-      "category": "ai",
-      "baselineRaw": 52900000,
-      "logo": "Kl",
-      "color": "#06b6d4",
-      "glow": "rgba(6, 182, 212, 0.2)",
-      "asn": [
-        13335
-      ]
-    },
-    {
       "id": "supabase",
       "name": "Supabase",
       "url": "https://supabase.com",
       "category": "dev",
-      "baselineRaw": 47890125,
+      "baselineRaw": 51813285,
       "logo": "Sb",
       "color": "#3ecf8e",
       "glow": "rgba(62, 207, 142, 0.2)"
+    },
+    {
+      "id": "civitai",
+      "name": "Civitai",
+      "url": "https://civitai.com",
+      "category": "ai",
+      "baselineRaw": 50830000,
+      "logo": "Cv",
+      "color": "#2563eb",
+      "glow": "rgba(37, 99, 235, 0.2)",
+      "asn": [
+        13335
+      ]
     },
     {
       "id": "elevenlabs",
@@ -2089,6 +2089,19 @@
       "logo": "Lb",
       "color": "#00e054",
       "glow": "rgba(0, 224, 84, 0.2)",
+      "asn": [
+        13335
+      ]
+    },
+    {
+      "id": "mistral",
+      "name": "Mistral AI",
+      "url": "https://mistral.ai",
+      "category": "ai",
+      "baselineRaw": 44306836,
+      "logo": "Ms",
+      "color": "#fd531e",
+      "glow": "rgba(253, 83, 30, 0.2)",
       "asn": [
         13335
       ]
@@ -2120,20 +2133,6 @@
       ]
     },
     {
-      "id": "replit",
-      "name": "Replit",
-      "url": "https://replit.com",
-      "category": "dev",
-      "baselineRaw": 41455264,
-      "logo": "Rp",
-      "color": "#f26207",
-      "glow": "rgba(242, 98, 7, 0.2)",
-      "asn": [
-        15169,
-        13335
-      ]
-    },
-    {
       "id": "datadog",
       "name": "Datadog",
       "url": "https://datadoghq.com",
@@ -2147,19 +2146,6 @@
       ]
     },
     {
-      "id": "mistral",
-      "name": "Mistral AI",
-      "url": "https://mistral.ai",
-      "category": "ai",
-      "baselineRaw": 40250000,
-      "logo": "Ms",
-      "color": "#fd531e",
-      "glow": "rgba(253, 83, 30, 0.2)",
-      "asn": [
-        13335
-      ]
-    },
-    {
       "id": "revolut",
       "name": "Revolut",
       "url": "https://revolut.com",
@@ -2169,6 +2155,20 @@
       "color": "#0075eb",
       "glow": "rgba(0, 117, 235, 0.2)",
       "asn": [
+        13335
+      ]
+    },
+    {
+      "id": "replit",
+      "name": "Replit",
+      "url": "https://replit.com",
+      "category": "dev",
+      "baselineRaw": 39352926,
+      "logo": "Rp",
+      "color": "#f26207",
+      "glow": "rgba(242, 98, 7, 0.2)",
+      "asn": [
+        15169,
         13335
       ]
     },
@@ -2190,10 +2190,23 @@
       "name": "Runway",
       "url": "https://runwayml.com",
       "category": "ai",
-      "baselineRaw": 33859173,
+      "baselineRaw": 35903341,
       "logo": "Rw",
       "color": "#00ff87",
       "glow": "rgba(0, 255, 135, 0.2)",
+      "asn": [
+        13335
+      ]
+    },
+    {
+      "id": "lovable",
+      "name": "Lovable",
+      "url": "https://lovable.dev",
+      "category": "ai",
+      "baselineRaw": 35389524,
+      "logo": "Lv",
+      "color": "#ec4899",
+      "glow": "rgba(236, 72, 153, 0.2)",
       "asn": [
         13335
       ]
@@ -2203,7 +2216,7 @@
       "name": "Bolt.new",
       "url": "https://bolt.new",
       "category": "ai",
-      "baselineRaw": 33502030,
+      "baselineRaw": 35253622,
       "logo": "Bt",
       "color": "#3b82f6",
       "glow": "rgba(59, 130, 246, 0.2)",
@@ -2251,14 +2264,14 @@
       ]
     },
     {
-      "id": "lovable",
-      "name": "Lovable",
-      "url": "https://lovable.dev",
-      "category": "ai",
-      "baselineRaw": 31490193,
-      "logo": "Lv",
-      "color": "#ec4899",
-      "glow": "rgba(236, 72, 153, 0.2)",
+      "id": "railway",
+      "name": "Railway",
+      "url": "https://railway.app",
+      "category": "dev",
+      "baselineRaw": 31478073,
+      "logo": "Rw",
+      "color": "#9333ea",
+      "glow": "rgba(147, 51, 234, 0.2)",
       "asn": [
         13335
       ]
@@ -2274,19 +2287,6 @@
       "glow": "rgba(0, 128, 255, 0.2)",
       "asn": [
         14061
-      ]
-    },
-    {
-      "id": "railway",
-      "name": "Railway",
-      "url": "https://railway.app",
-      "category": "dev",
-      "baselineRaw": 27372237,
-      "logo": "Rw",
-      "color": "#9333ea",
-      "glow": "rgba(147, 51, 234, 0.2)",
-      "asn": [
-        13335
       ]
     },
     {

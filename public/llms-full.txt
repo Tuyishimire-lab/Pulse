@@ -69,36 +69,36 @@ Pulse (https://www.pulstraffic.com) tracks estimated global web traffic, visitor
 | 7 | Amazon | https://amazon.com | ecommerce | 4.2B / mo | 1,598 |
 | 8 | X (Twitter) | https://x.com | social | 4.2B / mo | 1,598 |
 | 9 | WhatsApp | https://whatsapp.com | social | 2.9B / mo | 1,103 |
-| 10 | Reddit | https://reddit.com | social | 2.8B / mo | 1,065 |
-| 11 | TikTok | https://tiktok.com | social | 2.8B / mo | 1,065 |
-| 12 | Yandex | https://yandex.com | search | 2.5B / mo | 951 |
+| 10 | Yandex | https://yandex.com | search | 2.9B / mo | 1,093 |
+| 11 | Reddit | https://reddit.com | social | 2.8B / mo | 1,065 |
+| 12 | TikTok | https://tiktok.com | social | 2.8B / mo | 1,065 |
 | 13 | Yahoo | https://yahoo.com | search | 2.5B / mo | 937 |
-| 14 | Netflix | https://netflix.com | entertainment | 2.3B / mo | 859 |
+| 14 | Netflix | https://netflix.com | entertainment | 2.4B / mo | 916 |
 | 15 | Baidu | https://baidu.com | search | 2.2B / mo | 837 |
 | 16 | LinkedIn | https://linkedin.com | social | 1.9B / mo | 714 |
 | 17 | Microsoft | https://microsoft.com | dev | 1.8B / mo | 684 |
 | 18 | OpenAI | https://openai.com | dev | 1.7B / mo | 646 |
-| 19 | Bing | https://bing.com | search | 1.5B / mo | 582 |
-| 20 | Office 365 | https://office.com | dev | 1.5B / mo | 563 |
-| 21 | Weather | https://weather.com | reference | 1.3B / mo | 481 |
+| 19 | Bing | https://bing.com | search | 1.4B / mo | 545 |
+| 20 | Weather | https://weather.com | reference | 1.3B / mo | 481 |
+| 21 | Office 365 | https://office.com | dev | 1.3B / mo | 479 |
 | 22 | VK | https://vk.com | social | 1.2B / mo | 440 |
 | 23 | Twitch | https://twitch.com | entertainment | 1.1B / mo | 437 |
 | 24 | Pinterest | https://pinterest.com | social | 1.1B / mo | 418 |
 | 25 | GitHub | https://github.com | dev | 942.6M / mo | 358 |
-| 26 | Zoom | https://zoom.com | dev | 920.0M / mo | 350 |
-| 27 | eBay | https://ebay.com | ecommerce | 900.0M / mo | 342 |
-| 28 | Telegram | https://telegram.org | social | 862.5M / mo | 328 |
-| 29 | Gemini | https://gemini.google.com | ai | 860.0M / mo | 327 |
-| 30 | DuckDuckGo | https://duckduckgo.com | search | 850.0M / mo | 323 |
-| 31 | Quora | https://quora.com | reference | 750.0M / mo | 285 |
-| 32 | Mercado Libre | https://mercadolibre.com | ecommerce | 736.0M / mo | 280 |
-| 33 | AliExpress | https://aliexpress.com | ecommerce | 680.0M / mo | 258 |
-| 34 | NY Times | https://nytimes.com | news | 650.0M / mo | 247 |
-| 35 | Temu | https://temu.com | ecommerce | 620.0M / mo | 235 |
-| 36 | Canva | https://canva.com | dev | 614.7M / mo | 233 |
-| 37 | CNN | https://cnn.com | news | 598.0M / mo | 227 |
-| 38 | BBC | https://bbc.com | news | 580.0M / mo | 220 |
-| 39 | Discord | https://discord.com | social | 580.0M / mo | 220 |
+| 26 | eBay | https://ebay.com | ecommerce | 900.0M / mo | 342 |
+| 27 | Telegram | https://telegram.org | social | 862.5M / mo | 328 |
+| 28 | Gemini | https://gemini.google.com | ai | 860.0M / mo | 327 |
+| 29 | Zoom | https://zoom.com | dev | 858.8M / mo | 326 |
+| 30 | Mercado Libre | https://mercadolibre.com | ecommerce | 800.3M / mo | 304 |
+| 31 | DuckDuckGo | https://duckduckgo.com | search | 777.7M / mo | 295 |
+| 32 | Quora | https://quora.com | reference | 750.0M / mo | 285 |
+| 33 | Temu | https://temu.com | ecommerce | 620.0M / mo | 235 |
+| 34 | AliExpress | https://aliexpress.com | ecommerce | 614.4M / mo | 233 |
+| 35 | NY Times | https://nytimes.com | news | 610.7M / mo | 232 |
+| 36 | CNN | https://cnn.com | news | 598.0M / mo | 227 |
+| 37 | Discord | https://discord.com | social | 580.0M / mo | 220 |
+| 38 | Canva | https://canva.com | dev | 577.0M / mo | 219 |
+| 39 | BBC | https://bbc.com | news | 550.2M / mo | 209 |
 | 40 | Weibo | https://weibo.com | social | 540.0M / mo | 205 |
 | 41 | Rakuten | https://rakuten.co.jp | ecommerce | 530.0M / mo | 201 |
 | 42 | Apple | https://apple.com | dev | 520.0M / mo | 197 |
@@ -115,146 +115,146 @@ Pulse (https://www.pulstraffic.com) tracks estimated global web traffic, visitor
 | 53 | Etsy | https://etsy.com | ecommerce | 420.0M / mo | 159 |
 | 54 | Snapchat | https://snapchat.com | social | 416.5M / mo | 158 |
 | 55 | WordPress | https://wordpress.com | dev | 410.0M / mo | 156 |
-| 56 | Naver | https://naver.com | search | 400.0M / mo | 152 |
-| 57 | Bilibili | https://bilibili.com | entertainment | 390.0M / mo | 148 |
-| 58 | Stack Overflow | https://stackoverflow.com | dev | 390.0M / mo | 148 |
+| 56 | Grok | https://grok.com | ai | 410.0M / mo | 156 |
+| 57 | Naver | https://naver.com | search | 400.0M / mo | 152 |
+| 58 | Bilibili | https://bilibili.com | entertainment | 390.0M / mo | 148 |
 | 59 | Threads | https://threads.net | social | 380.0M / mo | 144 |
 | 60 | IMDb | https://imdb.com | reference | 370.0M / mo | 140 |
-| 61 | Fox News | https://foxnews.com | news | 365.0M / mo | 138 |
-| 62 | Brave Search | https://search.brave.com | search | 356.5M / mo | 135 |
-| 63 | Grok | https://grok.com | ai | 356.5M / mo | 135 |
-| 64 | Disney+ | https://disneyplus.com | entertainment | 350.0M / mo | 133 |
-| 65 | Fandom | https://fandom.com | reference | 340.6M / mo | 129 |
-| 66 | Target | https://target.com | ecommerce | 340.0M / mo | 129 |
-| 67 | The Guardian | https://theguardian.com | news | 340.0M / mo | 129 |
-| 68 | Coupang | https://coupang.com | ecommerce | 335.0M / mo | 127 |
-| 69 | Dailymotion | https://dailymotion.com | entertainment | 325.0M / mo | 123 |
-| 70 | Home Depot | https://homedepot.com | ecommerce | 320.0M / mo | 121 |
+| 61 | Stack Overflow | https://stackoverflow.com | dev | 368.1M / mo | 140 |
+| 62 | Fox News | https://foxnews.com | news | 365.0M / mo | 138 |
+| 63 | Disney+ | https://disneyplus.com | entertainment | 350.0M / mo | 133 |
+| 64 | Fandom | https://fandom.com | reference | 340.6M / mo | 129 |
+| 65 | Target | https://target.com | ecommerce | 340.0M / mo | 129 |
+| 66 | The Guardian | https://theguardian.com | news | 340.0M / mo | 129 |
+| 67 | Coupang | https://coupang.com | ecommerce | 335.0M / mo | 127 |
+| 68 | Dailymotion | https://dailymotion.com | entertainment | 325.0M / mo | 123 |
+| 69 | Home Depot | https://homedepot.com | ecommerce | 320.0M / mo | 121 |
+| 70 | CNBC | https://cnbc.com | news | 316.3M / mo | 120 |
 | 71 | Chase | https://chase.com | finance | 315.0M / mo | 119 |
-| 72 | Adobe | https://adobe.com | dev | 310.0M / mo | 117 |
-| 73 | Steam | https://store.steampowered.com | entertainment | 305.0M / mo | 116 |
+| 72 | Steam | https://store.steampowered.com | entertainment | 305.0M / mo | 116 |
+| 73 | Brave Search | https://search.brave.com | search | 303.0M / mo | 115 |
 | 74 | Globo | https://globo.com | news | 295.0M / mo | 112 |
-| 75 | Shein | https://shein.com | ecommerce | 290.0M / mo | 110 |
-| 76 | Mail.ru | https://mail.ru | news | 280.5M / mo | 106 |
-| 77 | CNBC | https://cnbc.com | news | 275.0M / mo | 104 |
-| 78 | Internet Archive | https://archive.org | reference | 265.0M / mo | 100 |
-| 79 | Wix | https://wix.com | dev | 260.0M / mo | 98 |
-| 80 | Seznam | https://seznam.cz | search | 258.7M / mo | 98 |
-| 81 | Chess.com | https://chess.com | entertainment | 250.0M / mo | 95 |
+| 75 | Adobe | https://adobe.com | dev | 293.3M / mo | 111 |
+| 76 | Chess.com | https://chess.com | entertainment | 274.8M / mo | 104 |
+| 77 | Internet Archive | https://archive.org | reference | 265.0M / mo | 100 |
+| 78 | Wix | https://wix.com | dev | 260.0M / mo | 98 |
+| 79 | Seznam | https://seznam.cz | search | 258.7M / mo | 98 |
+| 80 | Shein | https://shein.com | ecommerce | 251.4M / mo | 95 |
+| 81 | Hugging Face | https://huggingface.co | ai | 246.6M / mo | 93 |
 | 82 | Costco | https://costco.com | ecommerce | 245.0M / mo | 93 |
 | 83 | Tumblr | https://tumblr.com | social | 240.0M / mo | 91 |
-| 84 | ESPN | https://espn.com | entertainment | 235.0M / mo | 89 |
-| 85 | MyAnimeList | https://myanimelist.net | entertainment | 235.0M / mo | 89 |
-| 86 | LINE | https://line.me | social | 230.0M / mo | 87 |
-| 87 | Hugging Face | https://huggingface.co | ai | 227.9M / mo | 86 |
+| 84 | Mail.ru | https://mail.ru | news | 238.4M / mo | 90 |
+| 85 | ESPN | https://espn.com | entertainment | 235.0M / mo | 89 |
+| 86 | MyAnimeList | https://myanimelist.net | entertainment | 235.0M / mo | 89 |
+| 87 | LINE | https://line.me | social | 230.0M / mo | 87 |
 | 88 | Character.ai | https://character.ai | ai | 220.0M / mo | 83 |
 | 89 | TradingView | https://tradingview.com | finance | 220.0M / mo | 83 |
 | 90 | Daily Mail | https://dailymail.com | news | 218.0M / mo | 82 |
-| 91 | Salesforce | https://salesforce.com | dev | 215.7M / mo | 82 |
-| 92 | DoorDash | https://doordash.com | ecommerce | 215.0M / mo | 81 |
-| 93 | Washington Post | https://washingtonpost.com | news | 214.6M / mo | 81 |
-| 94 | DeepSeek | https://deepseek.com | ai | 212.8M / mo | 80 |
+| 91 | DoorDash | https://doordash.com | ecommerce | 215.0M / mo | 81 |
+| 92 | Washington Post | https://washingtonpost.com | news | 214.6M / mo | 81 |
+| 93 | DeepSeek | https://deepseek.com | ai | 212.8M / mo | 80 |
+| 94 | Salesforce | https://salesforce.com | dev | 204.3M / mo | 77 |
 | 95 | Slack | https://slack.com | dev | 190.8M / mo | 72 |
-| 96 | Binance | https://binance.com | finance | 184.0M / mo | 70 |
-| 97 | Medium | https://medium.com | reference | 180.0M / mo | 68 |
-| 98 | Notion | https://notion.so | dev | 180.0M / mo | 68 |
-| 99 | Vimeo | https://vimeo.com | entertainment | 178.0M / mo | 67 |
-| 100 | Wall Street Journal | https://wsj.com | news | 177.7M / mo | 67 |
-| 101 | Apple Music | https://music.apple.com | entertainment | 175.0M / mo | 66 |
-| 102 | Dropbox | https://dropbox.com | dev | 172.0M / mo | 65 |
-| 103 | Goodreads | https://goodreads.com | reference | 168.0M / mo | 63 |
-| 104 | Coinbase | https://coinbase.com | finance | 166.8M / mo | 63 |
-| 105 | Cloudflare | https://cloudflare.com | dev | 165.0M / mo | 62 |
-| 106 | Kick | https://kick.com | entertainment | 165.0M / mo | 62 |
-| 107 | Investing.com | https://investing.com | finance | 162.0M / mo | 61 |
-| 108 | Fidelity | https://fidelity.com | finance | 161.5M / mo | 61 |
-| 109 | Charles Schwab | https://schwab.com | finance | 161.4M / mo | 61 |
-| 110 | Airbnb | https://airbnb.com | ecommerce | 155.0M / mo | 58 |
-| 111 | Midjourney | https://midjourney.com | ai | 153.0M / mo | 58 |
-| 112 | Figma | https://figma.com | dev | 152.0M / mo | 57 |
+| 96 | Investing.com | https://investing.com | finance | 186.3M / mo | 70 |
+| 97 | Fidelity | https://fidelity.com | finance | 185.7M / mo | 70 |
+| 98 | Medium | https://medium.com | reference | 180.0M / mo | 68 |
+| 99 | Notion | https://notion.so | dev | 180.0M / mo | 68 |
+| 100 | Vimeo | https://vimeo.com | entertainment | 178.0M / mo | 67 |
+| 101 | Wall Street Journal | https://wsj.com | news | 177.7M / mo | 67 |
+| 102 | Apple Music | https://music.apple.com | entertainment | 175.0M / mo | 66 |
+| 103 | Dropbox | https://dropbox.com | dev | 172.0M / mo | 65 |
+| 104 | Goodreads | https://goodreads.com | reference | 168.0M / mo | 63 |
+| 105 | Binance | https://binance.com | finance | 166.2M / mo | 63 |
+| 106 | Cloudflare | https://cloudflare.com | dev | 165.0M / mo | 62 |
+| 107 | Kick | https://kick.com | entertainment | 165.0M / mo | 62 |
+| 108 | Claude.ai | https://claude.ai | ai | 155.3M / mo | 59 |
+| 109 | Airbnb | https://airbnb.com | ecommerce | 155.0M / mo | 58 |
+| 110 | Midjourney | https://midjourney.com | ai | 153.0M / mo | 58 |
+| 111 | Figma | https://figma.com | dev | 152.0M / mo | 57 |
+| 112 | Charles Schwab | https://schwab.com | finance | 151.7M / mo | 57 |
 | 113 | Bloomberg | https://bloomberg.com | finance | 148.0M / mo | 56 |
 | 114 | Uber | https://uber.com | ecommerce | 148.0M / mo | 56 |
 | 115 | Rotten Tomatoes | https://rottentomatoes.com | entertainment | 142.0M / mo | 54 |
-| 116 | GoDaddy | https://godaddy.com | dev | 140.3M / mo | 53 |
-| 117 | Nextdoor | https://nextdoor.com | social | 140.1M / mo | 53 |
-| 118 | Crunchyroll | https://crunchyroll.com | entertainment | 140.0M / mo | 53 |
+| 116 | Coinbase | https://coinbase.com | finance | 141.7M / mo | 53 |
+| 117 | Crunchyroll | https://crunchyroll.com | entertainment | 140.0M / mo | 53 |
+| 118 | CoinMarketCap | https://coinmarketcap.com | finance | 138.0M / mo | 52 |
 | 119 | Lichess | https://lichess.org | entertainment | 136.1M / mo | 51 |
-| 120 | Claude.ai | https://claude.ai | ai | 135.0M / mo | 51 |
-| 121 | Squarespace | https://squarespace.com | dev | 132.2M / mo | 50 |
-| 122 | Shopify | https://shopify.com | ecommerce | 131.2M / mo | 49 |
-| 123 | Epic Games | https://epicgames.com | entertainment | 126.5M / mo | 48 |
-| 124 | Merriam-Webster | https://www.merriam-webster.com | reference | 126.4M / mo | 48 |
-| 125 | Wayfair | https://wayfair.com | ecommerce | 125.0M / mo | 47 |
-| 126 | wikiHow | https://wikihow.com | reference | 122.0M / mo | 46 |
-| 127 | CoinMarketCap | https://coinmarketcap.com | finance | 120.0M / mo | 45 |
-| 128 | AccuWeather | https://accuweather.com | reference | 115.0M / mo | 43 |
-| 129 | Ecosia | https://ecosia.org | search | 115.0M / mo | 43 |
-| 130 | Perplexity | https://perplexity.ai | ai | 114.8M / mo | 43 |
-| 131 | IKEA | https://ikea.com | ecommerce | 112.0M / mo | 42 |
-| 132 | Speedtest | https://www.speedtest.net | dev | 112.0M / mo | 42 |
-| 133 | Indeed | https://indeed.com | ecommerce | 110.7M / mo | 42 |
-| 134 | Substack | https://substack.com | reference | 110.0M / mo | 41 |
-| 135 | Max | https://max.com | entertainment | 108.1M / mo | 41 |
+| 120 | Shopify | https://shopify.com | ecommerce | 131.2M / mo | 49 |
+| 121 | GoDaddy | https://godaddy.com | dev | 131.2M / mo | 49 |
+| 122 | Nextdoor | https://nextdoor.com | social | 130.6M / mo | 49 |
+| 123 | Merriam-Webster | https://www.merriam-webster.com | reference | 126.4M / mo | 48 |
+| 124 | Max | https://max.com | entertainment | 124.3M / mo | 47 |
+| 125 | Squarespace | https://squarespace.com | dev | 121.6M / mo | 46 |
+| 126 | Wayfair | https://wayfair.com | ecommerce | 115.7M / mo | 44 |
+| 127 | AccuWeather | https://accuweather.com | reference | 115.0M / mo | 43 |
+| 128 | Ecosia | https://ecosia.org | search | 115.0M / mo | 43 |
+| 129 | Perplexity | https://perplexity.ai | ai | 114.8M / mo | 43 |
+| 130 | wikiHow | https://wikihow.com | reference | 114.4M / mo | 43 |
+| 131 | Epic Games | https://epicgames.com | entertainment | 114.0M / mo | 43 |
+| 132 | IKEA | https://ikea.com | ecommerce | 112.0M / mo | 42 |
+| 133 | Speedtest | https://www.speedtest.net | dev | 112.0M / mo | 42 |
+| 134 | Indeed | https://indeed.com | ecommerce | 110.7M / mo | 42 |
+| 135 | Substack | https://substack.com | reference | 110.0M / mo | 41 |
 | 136 | Best Buy | https://bestbuy.com | ecommerce | 108.0M / mo | 41 |
 | 137 | Craigslist | https://craigslist.com | ecommerce | 107.6M / mo | 40 |
 | 138 | Nike | https://nike.com | ecommerce | 104.0M / mo | 39 |
 | 139 | Hulu | https://hulu.com | entertainment | 102.0M / mo | 38 |
 | 140 | Patreon | https://patreon.com | social | 98.9M / mo | 37 |
 | 141 | SoundCloud | https://soundcloud.com | entertainment | 96.0M / mo | 36 |
-| 142 | CoinGecko | https://coingecko.com | finance | 95.0M / mo | 36 |
-| 143 | arXiv | https://arxiv.org | reference | 92.0M / mo | 35 |
-| 144 | Bluesky | https://bsky.app | social | 90.4M / mo | 34 |
-| 145 | IGN | https://ign.com | entertainment | 90.0M / mo | 34 |
-| 146 | DeviantArt | https://deviantart.com | entertainment | 88.0M / mo | 33 |
+| 142 | arXiv | https://arxiv.org | reference | 92.0M / mo | 35 |
+| 143 | Bluesky | https://bsky.app | social | 90.4M / mo | 34 |
+| 144 | IGN | https://ign.com | entertainment | 90.0M / mo | 34 |
+| 145 | DeviantArt | https://deviantart.com | entertainment | 88.0M / mo | 33 |
+| 146 | CoinGecko | https://coingecko.com | finance | 87.9M / mo | 33 |
 | 147 | Instacart | https://instacart.com | ecommerce | 87.2M / mo | 33 |
 | 148 | The Verge | https://theverge.com | news | 86.0M / mo | 32 |
 | 149 | Reuters | https://reuters.com | news | 84.0M / mo | 31 |
-| 150 | Forbes | https://forbes.com | news | 82.0M / mo | 31 |
-| 151 | NotebookLM | https://notebooklm.google | ai | 80.8M / mo | 30 |
-| 152 | NPM | https://www.npmjs.com | dev | 80.0M / mo | 30 |
-| 153 | Vercel | https://vercel.com | dev | 80.0M / mo | 30 |
-| 154 | Wired | https://wired.com | news | 78.0M / mo | 29 |
+| 150 | NotebookLM | https://notebooklm.google | ai | 80.8M / mo | 30 |
+| 151 | NPM | https://www.npmjs.com | dev | 80.0M / mo | 30 |
+| 152 | Vercel | https://vercel.com | dev | 80.0M / mo | 30 |
+| 153 | Wired | https://wired.com | news | 78.0M / mo | 29 |
+| 154 | Forbes | https://forbes.com | news | 77.7M / mo | 29 |
 | 155 | itch.io | https://itch.io | entertainment | 76.0M / mo | 28 |
 | 156 | TechCrunch | https://techcrunch.com | news | 75.0M / mo | 28 |
 | 157 | Klarna | https://klarna.com | finance | 74.0M / mo | 28 |
-| 158 | Namecheap | https://namecheap.com | dev | 73.4M / mo | 27 |
-| 159 | Robinhood | https://robinhood.com | finance | 72.0M / mo | 27 |
-| 160 | Jira | https://atlassian.com | dev | 71.9M / mo | 27 |
-| 161 | Docker | https://docker.com | dev | 70.0M / mo | 26 |
-| 162 | GitLab | https://gitlab.com | dev | 68.0M / mo | 25 |
-| 163 | Netlify | https://netlify.com | dev | 68.0M / mo | 25 |
+| 158 | Robinhood | https://robinhood.com | finance | 72.0M / mo | 27 |
+| 159 | Jira | https://atlassian.com | dev | 71.9M / mo | 27 |
+| 160 | Docker | https://docker.com | dev | 70.0M / mo | 26 |
+| 161 | GitLab | https://gitlab.com | dev | 68.0M / mo | 25 |
+| 162 | Netlify | https://netlify.com | dev | 68.0M / mo | 25 |
+| 163 | Namecheap | https://namecheap.com | dev | 66.5M / mo | 25 |
 | 164 | Poe | https://poe.com | ai | 65.0M / mo | 24 |
 | 165 | Stack Exchange | https://stackexchange.com | reference | 62.0M / mo | 23 |
 | 166 | Stripe | https://stripe.com | finance | 62.0M / mo | 23 |
 | 167 | Bybit | https://bybit.com | finance | 60.0M / mo | 22 |
-| 168 | Civitai | https://civitai.com | ai | 59.8M / mo | 22 |
-| 169 | Kraken | https://kraken.com | finance | 58.0M / mo | 22 |
-| 170 | Leonardo.Ai | https://leonardo.ai | ai | 58.0M / mo | 22 |
-| 171 | Weather Underground | https://wunderground.com | reference | 58.0M / mo | 22 |
-| 172 | WolframAlpha | https://wolframalpha.com | reference | 56.0M / mo | 21 |
-| 173 | Cursor | https://cursor.com | dev | 55.2M / mo | 21 |
-| 174 | Suno | https://suno.com | ai | 55.0M / mo | 20 |
+| 168 | Suno | https://suno.com | ai | 58.6M / mo | 22 |
+| 169 | Kling AI | https://klingai.com | ai | 58.4M / mo | 22 |
+| 170 | Kraken | https://kraken.com | finance | 58.0M / mo | 22 |
+| 171 | Leonardo.Ai | https://leonardo.ai | ai | 58.0M / mo | 22 |
+| 172 | Weather Underground | https://wunderground.com | reference | 58.0M / mo | 22 |
+| 173 | WolframAlpha | https://wolframalpha.com | reference | 56.0M / mo | 21 |
+| 174 | Cursor | https://cursor.com | dev | 55.2M / mo | 21 |
 | 175 | Wise | https://wise.com | finance | 55.0M / mo | 20 |
 | 176 | Ars Technica | https://arstechnica.com | news | 54.0M / mo | 20 |
-| 177 | Kling AI | https://klingai.com | ai | 52.9M / mo | 20 |
-| 178 | Supabase | https://supabase.com | dev | 47.9M / mo | 18 |
+| 177 | Supabase | https://supabase.com | dev | 51.8M / mo | 19 |
+| 178 | Civitai | https://civitai.com | ai | 50.8M / mo | 19 |
 | 179 | ElevenLabs | https://elevenlabs.io | ai | 47.1M / mo | 17 |
 | 180 | Letterboxd | https://letterboxd.com | entertainment | 45.0M / mo | 17 |
-| 181 | Ollama | https://ollama.com | ai | 44.0M / mo | 16 |
-| 182 | v0 by Vercel | https://v0.dev | ai | 43.4M / mo | 16 |
-| 183 | Replit | https://replit.com | dev | 41.5M / mo | 15 |
+| 181 | Mistral AI | https://mistral.ai | ai | 44.3M / mo | 16 |
+| 182 | Ollama | https://ollama.com | ai | 44.0M / mo | 16 |
+| 183 | v0 by Vercel | https://v0.dev | ai | 43.4M / mo | 16 |
 | 184 | Datadog | https://datadoghq.com | dev | 41.4M / mo | 15 |
-| 185 | Mistral AI | https://mistral.ai | ai | 40.3M / mo | 15 |
-| 186 | Revolut | https://revolut.com | finance | 40.0M / mo | 15 |
+| 185 | Revolut | https://revolut.com | finance | 40.0M / mo | 15 |
+| 186 | Replit | https://replit.com | dev | 39.4M / mo | 14 |
 | 187 | Postman | https://postman.com | dev | 38.0M / mo | 14 |
-| 188 | Runway | https://runwayml.com | ai | 33.9M / mo | 12 |
-| 189 | Bolt.new | https://bolt.new | ai | 33.5M / mo | 12 |
-| 190 | Grafana | https://grafana.com | dev | 33.0M / mo | 12 |
-| 191 | Linear | https://linear.app | dev | 32.2M / mo | 12 |
-| 192 | Render | https://render.com | dev | 31.6M / mo | 12 |
-| 193 | Lovable | https://lovable.dev | ai | 31.5M / mo | 11 |
-| 194 | DigitalOcean | https://digitalocean.com | dev | 30.0M / mo | 11 |
-| 195 | Railway | https://railway.app | dev | 27.4M / mo | 10 |
+| 188 | Runway | https://runwayml.com | ai | 35.9M / mo | 13 |
+| 189 | Lovable | https://lovable.dev | ai | 35.4M / mo | 13 |
+| 190 | Bolt.new | https://bolt.new | ai | 35.3M / mo | 13 |
+| 191 | Grafana | https://grafana.com | dev | 33.0M / mo | 12 |
+| 192 | Linear | https://linear.app | dev | 32.2M / mo | 12 |
+| 193 | Render | https://render.com | dev | 31.6M / mo | 12 |
+| 194 | Railway | https://railway.app | dev | 31.5M / mo | 11 |
+| 195 | DigitalOcean | https://digitalocean.com | dev | 30.0M / mo | 11 |
 | 196 | Mastodon | https://joinmastodon.org | social | 26.0M / mo | 9 |
 | 197 | Luma AI | https://lumalabs.ai | ai | 24.6M / mo | 9 |
 | 198 | Sentry | https://sentry.io | dev | 23.4M / mo | 8 |
